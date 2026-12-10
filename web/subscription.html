@@ -446,6 +446,11 @@
       td{padding:11px 14px}
       .node{padding:12px 14px}
     }
+    /* The card clips at its edge: center the menus on it, not on their button. */
+    @media(max-width:430px){
+      .clients{position:relative}
+      .client-drop{position:static}
+    }
   </style>
   {{if eq .UITheme "liquid"}}
   <link rel="stylesheet" href="{{.ToggleStyleURL}}">

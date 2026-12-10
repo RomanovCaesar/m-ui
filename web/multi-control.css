@@ -51,7 +51,6 @@
   color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.03em;
   text-transform:uppercase;background:var(--surface-subtle);
 }
-.mc-peer-table th:nth-child(n),.mc-peer-table td:nth-child(n){display:table-cell}
 .mc-peer-table small{display:block;margin-top:4px;color:var(--muted);font-size:12px;max-width:260px;overflow-wrap:anywhere}
 
 /* Apple 胶囊状态标签 */

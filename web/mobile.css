@@ -1,0 +1,277 @@
+/* Phone, foldable and tablet layout, shared by the three UI themes.
+ *
+ * Loaded after the theme files. Reference viewports (Safari, CSS px):
+ *   phones                 360-430 wide
+ *   iPhone Duo outer       382 x 580, landscape 594 x 368
+ *   iPhone Duo inner       669 x 867, landscape 951 x 585, Split View 385 x 571
+ * Height matters as much as width here: a dialog has to stay usable at 368px.
+ */
+
+/* ---------------- shell ---------------- */
+/* .app is the scroller. .content must grow with the page: when it is only as
+ * tall as the screen, the sticky top bar leaves after one screen of scrolling. */
+html body .content { height: max-content; min-height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html body .overview-card-body > *, html body .overview-value { min-width: 0; }
+html body .overview-value { overflow-wrap: anywhere; }
+html body .modal-log { overflow-wrap: anywhere; }
+
+/* ---------------- dialogs: title and buttons stay, the middle scrolls ---------------- */
+html body .modal-panel:not(.si-picker) {
+  display: flex; flex-direction: column;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+}
+html body .modal-panel > form:not([hidden]) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+html body .modal-panel :is(.modal-titlebar, .modal-footer) { flex: none; }
+html body .modal-panel > .modal-content,
+html body .modal-panel > form > .modal-content,
+html body .modal-panel > .qr-modal-content {
+  flex: 0 1 auto; min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain;
+}
+html body .modal-titlebar > div { display: flex; align-items: center; gap: 8px; }
+html body .drawer { height: min(920px, calc(100dvh - 48px)); }
+html body .drawer-body { overflow-x: hidden; overscroll-behavior: contain; }
+html body :is(.segmented, #security-extra-toggles) { max-width: 100%; }
+html body .inbound-popover { max-height: calc(100dvh - 24px); overflow-y: auto; }
+
+@media (max-width: 768px), (max-height: 600px) {
+  html body :is(.modal-backdrop, .drawer-backdrop) { padding: 12px; }
+  html body .modal-panel:not(.si-picker) { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+  html body .drawer { height: calc(100vh - 24px); height: calc(100dvh - 24px); }
+  html body .modal-panel.si-picker { width: 100%; height: calc(100dvh - 24px); }
+  html body .modal-log { height: min(480px, 50dvh); }
+  html body :is(.modal-config, .share-url-list) { height: min(500px, 55dvh); min-height: 0; }
+}
+@media (max-width: 480px) {
+  html body :is(.modal-content, .drawer-body) { padding: 16px !important; }
+  html body :is(.modal-titlebar, .drawer-head) { padding-inline: 16px !important; }
+  html body :is(.modal-footer, .drawer-foot) { padding-inline: 16px !important; }
+}
+
+/* Short screens: iPhone Duo outer display and other phones held sideways. */
+@media (max-height: 480px) {
+  html body :is(.modal-backdrop, .drawer-backdrop) { padding: 8px; }
+  html body .modal-panel:not(.si-picker) { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  html body .drawer { height: calc(100vh - 16px); height: calc(100dvh - 16px); }
+  html body .modal-panel.si-picker { height: calc(100dvh - 16px); }
+  html body :is(.modal-titlebar, .drawer-head) { min-height: 44px; padding-block: 6px !important; }
+  html body :is(.modal-footer, .drawer-foot) { padding-block: 8px !important; }
+  html body :is(.modal-content, .drawer-body) { padding-block: 12px !important; }
+  html body .sidebar { padding-top: 10px; }
+  html body .sidebar .sidebar-header { padding-bottom: 8px; }
+  html body .main { margin-top: 10px; }
+}
+
+/* ---------------- inbound sync dialog ---------------- */
+@media (max-width: 760px), (max-height: 480px) {
+  html body .si-layout { display: block; overflow: auto; overscroll-behavior: contain; }
+  html body .si-panels { max-height: none; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  html body .si-matrix-pane { padding: 12px 16px; }
+  html body .si-matrix-wrap { flex: none; min-height: 0; max-height: min(420px, 70dvh); }
+  html body .si-matrix th { width: 120px; min-width: 120px; }
+  html body .si-matrix th:first-child { width: 124px; min-width: 124px; }
+  html body .si-axis { padding: 4px; gap: 6px; }
+  html body .si-picker .modal-footer { flex-wrap: wrap; gap: 8px; padding: 10px 16px !important; }
+}
+@media (max-height: 480px) {
+  html body .si-picker .modal-footer { flex-wrap: nowrap; }
+  html body .si-picker .si-footer-summary { width: auto; min-width: 0; }
+}
+
+/* ---------------- tables become cards ----------------
+ * Below 1025px (phones, both Duo displays, portrait tablets) a ten-column
+ * table would need sideways scrolling. Every column stays available. */
+@media (max-width: 1024px) {
+  html body :is(.inbounds-table, .m-cards) { display: block; min-width: 0; width: 100%; }
+  html body :is(.inbounds-table, .m-cards) > thead { display: none; }
+  html body :is(.inbounds-table, .m-cards) > tbody { display: block; }
+  html body .inbounds-table-wrap { overflow: visible; }
+  html body :is(.inbounds-table, .m-cards) > tbody > tr {
+    display: grid; align-items: center; gap: 10px 12px; padding: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  html body :is(.inbounds-table, .m-cards) > tbody > tr:last-child { border-bottom: 0; }
+  html body :is(.inbounds-table, .m-cards) > tbody > tr > td {
+    display: block; width: auto; height: auto; min-width: 0; padding: 0; border: 0;
+    background: transparent; text-align: start; white-space: normal; overflow-wrap: anywhere;
+  }
+  html body .inbounds-table td[data-label] { align-self: start; }
+  html body .inbounds-table .protocol-pill { white-space: nowrap; }
+  html body .m-cards td[data-empty] { display: none !important; }
+  html body :is(.inbounds-table, .m-cards) td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 4px;
+    color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.3;
+  }
+
+  /* inbounds: number, name, switch, menu, then the figures */
+  html body .inbounds-table > tbody > tr { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td { grid-column: span 4; }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(1) { grid-area: 1 / 1 / 2 / 3; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(4) { grid-area: 1 / 3 / 2 / 9; font-weight: 600; color: var(--text-strong); }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(3) { grid-area: 1 / 9 / 2 / 12; justify-self: end; }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(2) { grid-area: 1 / 12 / 2 / 13; justify-self: end; }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(6) { display: flex; flex-wrap: wrap; gap: 4px; }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(6) > * { margin: 0; }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(6)::before { width: 100%; margin-bottom: 0; }
+  html body .inbounds-table > tbody > tr.client-detail-row { display: block; padding: 0; }
+
+  html body .client-detail { padding: 4px 14px; }
+  html body .client-detail-head { display: none; }
+  html body .client-detail-item {
+    grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px;
+    grid-template-areas: "name name switch" "online actions actions" "traffic total total";
+  }
+  html body .client-detail-item + .client-detail-item { border-top: 1px solid var(--line); }
+  html body .client-detail-head + .client-detail-item { border-top: 0; }
+  html body .client-detail-item > :nth-child(1) { grid-area: actions; justify-self: end; gap: 8px; }
+  html body .client-detail-item > :nth-child(2) { grid-area: switch; justify-self: end; }
+  html body .client-detail-item > :nth-child(3) { grid-area: online; justify-self: start; width: auto; }
+  html body .client-detail-item > :nth-child(4) { grid-area: name; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
+  html body .client-detail-item > :nth-child(5) { grid-area: traffic; }
+  html body .client-detail-item > :nth-child(6) { grid-area: total; text-align: end; }
+
+  /* other tables: number and name on top, actions at the end of that line */
+  html body .m-cards > tbody > tr { grid-template-columns: auto minmax(0, 1fr) auto; }
+  html body .m-cards > tbody > tr > td[data-label] {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: end;
+  }
+  html body .m-cards > tbody > tr > td[data-label]::before { flex: none; max-width: 45%; margin: 0; text-align: start; }
+  html body .m-cards > tbody > tr > td:last-child { grid-column: 3; grid-row: 1; }
+  html body .m-cards > tbody > tr > td:first-child:not(:has(+ td:not([data-label]):not(:last-child))) { grid-column: 1 / 3; }
+  html body .m-cards :is(.mihomo-member-summary, .mihomo-rule-payload, .mihomo-delay-result, .vpngate-row-detail) {
+    max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere;
+  }
+  html body .m-cards > tbody > tr > td:nth-child(5):has(.vpngate-row-status) { flex-wrap: wrap; }
+}
+@media (min-width: 560px) and (max-width: 1024px) {
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(3) { grid-column: 10 / 12; }
+  html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(4) { grid-column: 3 / 10; }
+  html body .client-detail-item {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto;
+    grid-template-areas: "name online switch actions" "traffic total total total";
+  }
+  html body .client-detail-item > :nth-child(6) { text-align: start; }
+}
+
+/* ---------------- phone widths ---------------- */
+@media (max-width: 768px) {
+  html body .sidebar, html body .sidebar.lg-surface { max-width: 84vw; }
+  html body .sidebar { padding-bottom: 12px !important; }
+  html body .back-top { bottom: 24px; }
+  /* Six security modes: the row scrolls instead of leaving the dialog. */
+  html body #security-segmented { display: flex; width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  html body .field-security > div { min-width: 0; }
+  html body .settings-tabbar, html body .mihomo-tabs { max-width: 100%; }
+}
+/* Four gauges fit one row, cards fit two columns: Duo inner portrait and phones held sideways. */
+@media (min-width: 560px) and (max-width: 992px) {
+  html body .gauges-card { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  html body .gauge-dial { width: 104px; height: 104px; }
+  html body .gauge-caption { font-size: 12px; }
+  html body .stats-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 640px) and (max-width: 768px) {
+  html body .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (max-width: 480px) {
+  /* Four settings tabs fit without the icons. */
+  html body .settings-tabbar > button > .sf-symbol { display: none; }
+  html body .settings-tabbar > button { padding-inline: 10px !important; }
+}
+
+/* Liquid Glass: the sheet that slides over the page has to hide it. The clear
+ * desktop glass leaves the page's own text showing between the menu items. */
+@media (max-width: 768px) {
+  html[data-ui-theme="liquid"] body .sidebar.lg-surface::before {
+    background: rgb(246 249 254 / .94) !important;
+  }
+  html[data-ui-theme="liquid"] body.dark .sidebar.lg-surface::before { background: rgb(24 28 38 / .95) !important; }
+  html[data-ui-theme="liquid"] body .sidebar-app-badge { display: none; }
+}
+
+/* ---------------- fingers ---------------- */
+@media (pointer: coarse) {
+  /* iOS zooms the page into any field below 16px and leaves it zoomed. */
+  html body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+    font-size: 16px !important;
+  }
+  html body .outbound-yaml-editor :is(pre, textarea) { font-size: 16px !important; line-height: 22px !important; }
+
+  html body .inbound-expand { width: 32px; height: 32px; min-width: 32px; }
+  html body .inbound-expand::before { top: 14px; left: 8px; right: 8px; }
+  html body .inbound-expand::after { top: 8px; bottom: 8px; left: 14px; }
+  html body :is(.modal-close, .inbound-menu-trigger, .mihomo-icon, #vpngate-close, #warp-close, .security-banner button) {
+    width: 36px; height: 36px; min-width: 36px;
+  }
+  html body .client-detail-item > span:first-child .small-btn { width: 36px; height: 36px; min-width: 36px; }
+  html body :is(.cpu-history-open, .ip-card-header-action) { width: 34px; height: 34px; min-width: 34px; margin-block: -8px; }
+  html body :is(.segmented, #security-extra-toggles) > button { min-height: 36px; }
+  html body :is(.general-menu, .inbound-menu, .inbound-popover, .username-suggestion-menu) > button { min-height: 40px; }
+  html body .swift-picker-menu li { min-height: 40px; display: flex; align-items: center; }
+  html body .si-cell { height: 36px; }
+  html body :is(button, a, label, summary, select, input) { touch-action: manipulation; }
+}
+@media (pointer: coarse) and (max-height: 420px) {
+  html body :is(.inbound-popover, .general-menu) > button { min-height: 36px; }
+}
+
+/* ---------------- login ---------------- */
+@media (max-height: 700px) {
+  html body:has(> .login-card) { overflow: auto; padding-block: 16px; }
+}
+@media (max-height: 480px) {
+  html body > .login-card { padding-block: 1.25rem !important; }
+  html body > .login-card .headline { margin-bottom: .75rem; }
+}
+/* A plain 1fr column grows with its content; these must not outgrow the dialog. */
+@media (max-width: 680px) {
+  html body :is(.drawer, #client-modal) :is(.field, .field.full) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  html[data-ui-theme="md3"] body :is(#security-segmented, #security-extra-toggles) > button { padding: 0 9px !important; }
+}
+/* Liquid Glass segmented controls cannot scroll (the lens is drawn outside the
+ * bar), so on a narrow screen the segments shrink instead of widening the page. */
+@media (max-width: 480px) {
+  html body .has-liquid-tabbar { max-width: 100%; }
+  html body .has-liquid-tabbar > button { flex: 0 1 auto !important; min-width: 0 !important; overflow: hidden; padding-inline: 8px !important; font-size: 12.5px; }
+}
+/* Long translations: buttons wrap to another line instead of leaving the box. */
+html body :is(.modal-footer, .drawer-foot, .field-actions, .settings-buttons) { flex-wrap: wrap; }
+html body .back-top { z-index: 55; }
+@media (max-width: 1024px) {
+  html body .overview-actions { display: flex; flex-wrap: wrap; }
+  html body .overview-actions > .overview-action { flex: 1 1 auto; width: auto; min-width: max-content; }
+}
+@media (max-width: 768px) {
+  /* Keeps the last row clear of the floating "back to top" button. */
+  html body .main { margin-bottom: 76px; }
+}
+@media (max-width: 600px) {
+  html body .security-banner.security-banner { flex-wrap: wrap; position: relative; padding-right: 48px; gap: 4px 10px; align-items: flex-start; }
+  html body .security-banner > strong { flex: 1 1 100%; }
+  html body .security-banner > span { flex: 1 1 0; }
+  html body .security-banner > button { position: absolute; top: 4px; right: 6px; }
+  html body .inbounds-actions { flex-wrap: wrap; }
+}
+@media (max-width: 480px) {
+  html body .has-liquid-tabbar > button { padding-inline: 4px !important; font-size: 12px; letter-spacing: -.01em; }
+}
+@media (max-width: 680px) {
+  html body .drawer .field > .field-actions { grid-column: 1; }
+}
+@media (max-width: 480px) {
+  html body :is(.settings-tabbar, .mihomo-tabs, .inbound-status-tabs).has-liquid-tabbar { width: 100%; }
+  html body :is(.settings-tabbar, .mihomo-tabs, .inbound-status-tabs).has-liquid-tabbar > button { flex: 1 1 auto !important; }
+}
+/* Safari paints the page color behind its own controls (the side column of a
+ * closed iPhone Duo). The wallpaper is an image, so name a color close to it. */
+html[data-ui-theme="liquid"] { background-color: #cfe3f5; }
+html[data-ui-theme="liquid"].dark, html[data-ui-theme="liquid"]:has(> body.dark) { background-color: #101826; }
+/* The shared styles assume white on a dark accent; these accents can be light. */
+html[data-ui-theme="shadcn"] body .back-top, html[data-ui-theme="shadcn"] body .back-top:hover { color: var(--sc-primary-fg) !important; background: var(--sc-primary) !important; }
+html[data-ui-theme="md3"] body .back-top, html[data-ui-theme="md3"] body .back-top:hover { color: var(--m3-on-primary-container) !important; background: var(--m3-primary-container) !important; }
+html[data-ui-theme="shadcn"] body .back-top .sf-symbol, html[data-ui-theme="md3"] body .back-top .sf-symbol { color: inherit !important; }
+html[data-ui-theme="shadcn"] body .search-toggle.status-mode::after { background: var(--sc-primary-fg); }
+html[data-ui-theme="shadcn"] body .search-toggle.status-mode { color: var(--sc-primary-fg); }

@@ -758,6 +758,7 @@ func Run(buildVersion string) {
 		log.Printf("Subscription templates unavailable: %v", err)
 	} else {
 		app.subTemplates = templates
+		go templates.runUpdates(peerContext)
 	}
 	signalCh := make(chan os.Signal, 1)
 	signal.Notify(signalCh, os.Interrupt, syscall.SIGTERM)

@@ -15,6 +15,7 @@
   background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
   font-size: 12px; font-weight: 600; line-height: 18px;
 }
+.subtpl-row .subtpl-failed { color: var(--danger, #d92d20); overflow-wrap: anywhere; }
 .subtpl-badge[hidden] { display: none; }
 .subtpl-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .setting-control.subtpl-actions > * { width: auto; flex: 0 0 auto; }
@@ -29,6 +30,12 @@
 .subtpl-modal .modal-content { display: flex; flex-direction: column; gap: 12px; padding: 20px 24px; }
 .subtpl-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .subtpl-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 550; color: var(--text-strong); }
+.subtpl-modal .subtpl-field input { height: 36px; padding: 0 12px; font-weight: 400; }
+.subtpl-modal .subtpl-code { padding: 10px 12px; }
+.subtpl-link { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.subtpl-link input { flex: 1 1 0; min-width: 0; }
+.subtpl-link button { flex: none; }
+#subtpl-import-auto-row:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
 .subtpl-file { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .subtpl-file span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subtpl-code {

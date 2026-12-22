@@ -46,6 +46,30 @@ type subTemplateRecord struct {
 	Content   string    `json:"content"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+
+	// SourceURL is where the content can be downloaded again; it may hold a
+	// token. AutoUpdate is a key of subTemplateIntervals.
+	SourceURL  string    `json:"sourceUrl,omitempty"`
+	AutoUpdate string    `json:"autoUpdate,omitempty"`
+	CheckedAt  time.Time `json:"checkedAt,omitzero"` // last attempt
+	FetchedAt  time.Time `json:"fetchedAt,omitzero"` // last success
+	LastError  string    `json:"lastError,omitempty"`
+}
+
+// setLink stores a link and its schedule. A new link starts without history,
+// unless the content was just downloaded from it.
+func (r *subTemplateRecord) setLink(link, autoUpdate string, fetched bool) {
+	if link == "" {
+		autoUpdate = ""
+	}
+	if link != r.SourceURL {
+		r.CheckedAt, r.FetchedAt, r.LastError = time.Time{}, time.Time{}, ""
+	}
+	r.SourceURL, r.AutoUpdate = link, autoUpdate
+	if fetched && link != "" {
+		now := time.Now().UTC()
+		r.CheckedAt, r.FetchedAt, r.LastError = now, now, ""
+	}
 }
 
 type subTemplateDisk struct {
@@ -79,10 +103,11 @@ type SubTemplateManager struct {
 	path     string
 	disk     subTemplateDisk
 	compiled *compiledSubTemplate
+	client   *http.Client // downloads linked templates
 }
 
 func newSubTemplateManager(dataDir string) (*SubTemplateManager, error) {
-	m := &SubTemplateManager{path: filepath.Join(dataDir, subTemplateFile), disk: defaultSubTemplateDisk()}
+	m := &SubTemplateManager{path: filepath.Join(dataDir, subTemplateFile), disk: defaultSubTemplateDisk(), client: newSubTemplateClient(false)}
 	data, err := os.ReadFile(m.path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -120,7 +145,14 @@ func validateSubTemplateDisk(disk *subTemplateDisk) error {
 		return fmt.Errorf("订阅模版数量超过上限")
 	}
 	seen := map[string]bool{}
-	for _, record := range disk.Templates {
+	for i, record := range disk.Templates {
+		// A bad link must not cost the user the template itself.
+		link, linkErr := cleanSubTemplateURL(record.SourceURL)
+		interval, intervalErr := cleanSubTemplateInterval(record.AutoUpdate)
+		if linkErr != nil || intervalErr != nil || link == "" {
+			interval = ""
+		}
+		disk.Templates[i].SourceURL, disk.Templates[i].AutoUpdate = link, interval
 		if record.ID == "" || record.ID == subTemplateBuiltinID || seen[record.ID] {
 			return fmt.Errorf("订阅模版 ID 无效")
 		}
@@ -616,6 +648,12 @@ type subTemplateListItem struct {
 	Rules     int       `json:"rules"`
 	CreatedAt time.Time `json:"createdAt,omitzero"`
 	UpdatedAt time.Time `json:"updatedAt,omitzero"`
+
+	SourceURL  string    `json:"sourceUrl,omitempty"`
+	AutoUpdate string    `json:"autoUpdate,omitempty"`
+	CheckedAt  time.Time `json:"checkedAt,omitzero"`
+	FetchedAt  time.Time `json:"fetchedAt,omitzero"`
+	LastError  string    `json:"lastError,omitempty"`
 }
 
 type subTemplateView struct {
@@ -625,14 +663,16 @@ type subTemplateView struct {
 	Templates []subTemplateListItem `json:"templates"`
 }
 
-func (m *SubTemplateManager) view() subTemplateView {
+func (m *SubTemplateManager) view(language string) subTemplateView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	view := subTemplateView{Active: m.disk.Active, Variant: m.disk.Variant, Variants: subTemplateVariants}
 	_, builtin, _ := parseSubTemplate([]byte(builtinSubTemplateYAML(m.disk.Variant)))
 	view.Templates = append(view.Templates, subTemplateListItem{ID: subTemplateBuiltinID, Builtin: true, Groups: len(builtin.Groups), Rules: len(builtin.Rules)})
 	for _, record := range m.disk.Templates {
-		item := subTemplateListItem{ID: record.ID, Name: record.Name, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt}
+		item := subTemplateListItem{ID: record.ID, Name: record.Name, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt,
+			SourceURL: record.SourceURL, AutoUpdate: record.AutoUpdate, CheckedAt: record.CheckedAt, FetchedAt: record.FetchedAt,
+			LastError: translateMessage(record.LastError, language)}
 		if _, model, err := parseSubTemplate([]byte(record.Content)); err == nil {
 			item.Groups, item.Rules = len(model.Groups), len(model.Rules)
 		}
@@ -669,7 +709,7 @@ func cleanSubTemplateName(name string) (string, error) {
 	return name, nil
 }
 
-func (m *SubTemplateManager) add(name string, content []byte) (subTemplateRecord, error) {
+func (m *SubTemplateManager) add(name string, content []byte, link, autoUpdate string, fetched bool) (subTemplateRecord, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.disk.Templates) >= subTemplateMaxCount {
@@ -681,6 +721,7 @@ func (m *SubTemplateManager) add(name string, content []byte) (subTemplateRecord
 	}
 	now := time.Now().UTC()
 	record := subTemplateRecord{ID: id, Name: name, Content: string(content), CreatedAt: now, UpdatedAt: now}
+	record.setLink(link, autoUpdate, fetched)
 	m.disk.Templates = append(m.disk.Templates, record)
 	if err := m.persistLocked(); err != nil {
 		m.disk.Templates = m.disk.Templates[:len(m.disk.Templates)-1]
@@ -714,10 +755,14 @@ func (m *SubTemplateManager) findLocked(id string) int {
 //
 //	GET    /api/sub-templates                  list + selection
 //	GET    /api/sub-templates/content?id=&variant=  template YAML
-//	POST   /api/sub-templates/import           {name, content, preview}
+//	POST   /api/sub-templates/import           {name, content, preview, url, autoUpdate, fetched}
+//	POST   /api/sub-templates/fetch            {url}: download without saving
 //	POST   /api/sub-templates/active           {id, variant}
-//	PUT    /api/sub-templates/{id}             {name}
+//	PUT    /api/sub-templates/{id}             {name, content, url, autoUpdate, fetched}; absent fields stay
+//	POST   /api/sub-templates/{id}/update      download again from the link
 //	DELETE /api/sub-templates/{id}
+//
+// fetched says the content was just downloaded from url.
 //
 // Failures carry an i18n key in message (subTemplates.err.*) plus the raw
 // detail, so the page can translate them.
@@ -745,7 +790,7 @@ func (a *App) handleSubTemplates(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case r.Method == http.MethodGet && action == "":
-		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view()})
+		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view(a.lang())})
 	case r.Method == http.MethodGet && action == "content":
 		content, ok := m.content(r.URL.Query().Get("id"), r.URL.Query().Get("variant"))
 		if !ok {
@@ -758,8 +803,22 @@ func (a *App) handleSubTemplates(w http.ResponseWriter, r *http.Request) {
 			Name    string `json:"name"`
 			Content string `json:"content"`
 			Preview bool   `json:"preview"`
+
+			URL        string `json:"url"`
+			AutoUpdate string `json:"autoUpdate"`
+			Fetched    bool   `json:"fetched"`
 		}
 		if !readBody(&body) {
+			return
+		}
+		link, err := cleanSubTemplateURL(body.URL)
+		if err != nil {
+			fail(http.StatusBadRequest, "url", err)
+			return
+		}
+		autoUpdate, err := cleanSubTemplateInterval(body.AutoUpdate)
+		if err != nil {
+			fail(http.StatusBadRequest, "badRequest", err)
 			return
 		}
 		cleaned, stats, err := cleanSubTemplate([]byte(body.Content))
@@ -777,14 +836,38 @@ func (a *App) handleSubTemplates(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusBadRequest, "name", err)
 			return
 		}
-		record, err := m.add(name, cleaned)
+		record, err := m.add(name, cleaned, link, autoUpdate, body.Fetched)
 		if err != nil {
 			fail(http.StatusBadRequest, "save", err)
 			return
 		}
 		result["id"] = record.ID
-		result["view"] = m.view()
+		result["view"] = m.view(a.lang())
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: result})
+	case r.Method == http.MethodPost && action == "fetch":
+		var body struct {
+			URL string `json:"url"`
+		}
+		if !readBody(&body) {
+			return
+		}
+		content, err := fetchSubTemplate(r.Context(), m.client, body.URL)
+		if err != nil {
+			fail(http.StatusBadGateway, "fetch", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: map[string]string{"content": string(content)}})
+	case r.Method == http.MethodPost && strings.HasSuffix(action, "/update"):
+		changed, err := m.updateFromLink(r.Context(), strings.TrimSuffix(action, "/update"))
+		if errors.Is(err, errNotFound) {
+			fail(http.StatusNotFound, "notFound", nil)
+			return
+		}
+		if err != nil {
+			fail(http.StatusBadGateway, "fetch", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: map[string]any{"changed": changed, "view": m.view(a.lang())}})
 	case r.Method == http.MethodPost && action == "active":
 		var body struct {
 			ID      string `json:"id"`
@@ -814,10 +897,14 @@ func (a *App) handleSubTemplates(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusBadRequest, "save", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view()})
+		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view(a.lang())})
 	case r.Method == http.MethodPut && action != "" && action != subTemplateBuiltinID:
 		var body struct {
-			Name string `json:"name"`
+			Name       string  `json:"name"`
+			Content    *string `json:"content"`
+			URL        *string `json:"url"`
+			AutoUpdate *string `json:"autoUpdate"`
+			Fetched    bool    `json:"fetched"`
 		}
 		if !readBody(&body) {
 			return
@@ -827,13 +914,44 @@ func (a *App) handleSubTemplates(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusBadRequest, "name", err)
 			return
 		}
+		var link, autoUpdate string
+		if body.URL != nil {
+			if link, err = cleanSubTemplateURL(*body.URL); err != nil {
+				fail(http.StatusBadRequest, "url", err)
+				return
+			}
+		}
+		if body.AutoUpdate != nil {
+			if autoUpdate, err = cleanSubTemplateInterval(*body.AutoUpdate); err != nil {
+				fail(http.StatusBadRequest, "badRequest", err)
+				return
+			}
+		}
+		var cleaned []byte
+		if body.Content != nil {
+			if cleaned, _, err = cleanSubTemplate([]byte(*body.Content)); err != nil {
+				fail(http.StatusBadRequest, "invalid", err)
+				return
+			}
+		}
 		err = m.mutate(func(disk *subTemplateDisk) error {
 			index := m.findLocked(action)
 			if index < 0 {
 				return errNotFound
 			}
-			disk.Templates[index].Name = name
-			disk.Templates[index].UpdatedAt = time.Now().UTC()
+			record := &disk.Templates[index]
+			record.Name = name
+			if body.Content != nil {
+				record.Content = string(cleaned)
+			}
+			if body.URL == nil {
+				link = record.SourceURL
+			}
+			if body.AutoUpdate == nil {
+				autoUpdate = record.AutoUpdate
+			}
+			record.setLink(link, autoUpdate, body.Fetched && body.Content != nil)
+			record.UpdatedAt = time.Now().UTC()
 			return nil
 		})
 		if errors.Is(err, errNotFound) {
@@ -844,7 +962,7 @@ func (a *App) handleSubTemplates(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusInternalServerError, "save", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view()})
+		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view(a.lang())})
 	case r.Method == http.MethodDelete && action != "" && action != subTemplateBuiltinID:
 		err := m.mutate(func(disk *subTemplateDisk) error {
 			index := m.findLocked(action)
@@ -865,7 +983,7 @@ func (a *App) handleSubTemplates(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusInternalServerError, "save", err)
 			return
 		}
-		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view()})
+		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: m.view(a.lang())})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, apiResponse{Message: "method not allowed"})
 	}

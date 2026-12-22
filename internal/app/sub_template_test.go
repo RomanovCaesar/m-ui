@@ -322,7 +322,7 @@ func TestSubTemplateManagerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	record, err := manager.add("Airport", cleaned)
+	record, err := manager.add("Airport", cleaned, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

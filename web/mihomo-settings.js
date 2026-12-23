@@ -12,7 +12,7 @@
   const root=$('#mihomo-settings-root');
   if(!root)return;
 
-  let draft={outbounds:[],routingRules:[],basics:defaultBasics()},dirty=false,currentTab='basics',editingOutbound='',editingRule='',outboundMode='form',outboundBusy=false,editingOriginal=null;
+  let draft={outbounds:[],routingRules:[],proxyProviders:[],basics:defaultBasics()},dirty=false,currentTab='basics',editingOutbound='',editingRule='',outboundMode='form',outboundBusy=false,editingOriginal=null;
   let outboundFormChanged=false,outboundYAMLCached=false;
 
   function freshID(prefix){return prefix+'-'+crypto.randomUUID().replaceAll('-','').slice(0,12);}
@@ -22,7 +22,7 @@
   function syncFromState(){
     if(dirty)return;
     const state=app.state?.state||{};
-    draft={outbounds:clone(state.outbounds||[])||[],routingRules:clone(state.routingRules||[])||[],basics:{...defaultBasics(),...clone(state.mihomoBasics||{}),mode:state.settings?.mode||'rule',logLevel:state.settings?.logLevel||'info'}};
+    draft={outbounds:clone(state.outbounds||[])||[],routingRules:clone(state.routingRules||[])||[],proxyProviders:clone(state.proxyProviders||[])||[],basics:{...defaultBasics(),...clone(state.mihomoBasics||{}),mode:state.settings?.mode||'rule',logLevel:state.settings?.logLevel||'info'}};
     fillBasicsForm();
     ensureFinalMatch();
     render();
@@ -41,12 +41,12 @@
   }
   function render(){
     renderWarpRouting();
-    if(currentTab==='basics')renderBasicsIndicators();else if(currentTab==='routing')renderRules();else renderOutbounds();
+    if(currentTab==='basics')renderBasicsIndicators();else if(currentTab==='routing')renderRules();else{renderOutbounds();renderProviders();refreshProviders();refreshGroups();}
     syncButtons();
   }
   function outboundAddress(item){
     if(item.vpngate)return `vpn_vpn${item.vpngate.slot} · table ${100+Number(item.vpngate.slot)}`;
-    if(item.kind==='group')return (item.proxies||[]).join(', ');
+    if(item.kind==='group')return [...(item.use||[]).map(name=>muiT('pp.member',{name})),...(item.proxies||[])].join(', ');
     return `${item.server||'—'}${item.port?':'+item.port:''}`;
   }
   function outboundRows(){
@@ -66,12 +66,13 @@
     const rows=outboundRows(),showTraffic=draft.basics.outboundUploadStatistics||draft.basics.outboundDownloadStatistics;
     box.innerHTML=`<div class="mihomo-table-wrap"><table class="mihomo-table m-cards"><thead><tr><th>#</th><th>${muiT('mh.colName')}</th><th>${muiT('mh.colKind')}</th><th>${muiT('mh.colStrategy')}</th><th>${muiT('mh.colMembers')}</th><th>Dialer Proxy</th>${showTraffic?`<th>${muiT('mh.colUpDown')}</th>`:''}<th>${muiT('mh.colTestResult')}</th><th>${muiT('mh.colTest')}</th><th>${muiT('mh.colActions')}</th></tr></thead><tbody>${rows.map((item,index)=>{
       const custom=item.kind!=='builtin',position=draft.outbounds.findIndex(entry=>entry.id===item.id),kind=item.vpngate?muiT('mh.vpngate'):item.kind==='group'?muiT('mh.kindGroup'):item.kind==='proxy'?muiT('mh.kindProxy'):muiT('mh.kindBuiltin'),type=item.vpngate?'VPNGate':item.type;
-      return `<tr><td>${index+1}</td><td class="mihomo-name">${esc(item.name)}</td><td data-label="${muiT('mh.colKind')}"><span class="mihomo-pill ${item.kind==='group'?'group':''}">${esc(kind)}</span></td><td data-label="${muiT('mh.colStrategy')}">${esc(type)}</td><td data-label="${muiT('mh.colMembers')}"><div class="mihomo-member-summary" title="${esc(item.address||'')}">${esc(item.address||'—')}</div>${vpnGateStatusHTML(item)}</td><td data-label="Dialer Proxy"${item.dialerProxy?'':' data-empty'}>${esc(item.dialerProxy||'—')}</td>${showTraffic?'<td data-label="'+muiT('mh.colUpDown')+'">'+fmt(app.state?.state?.outboundTraffic?.[item.name]?.up||0)+' / '+fmt(app.state?.state?.outboundTraffic?.[item.name]?.down||0)+'</td>':''}<td data-label="${muiT('mh.colTestResult')}"${delayLabel(item.name)?'':' data-empty'}><span class="mihomo-delay-result" title="${esc(delayLabel(item.name))}">${esc(delayLabel(item.name)||'—')}</span></td><td data-label="${muiT('mh.colTest')}"><button type="button" class="mihomo-icon" data-test-outbound="${esc(item.name)}" title="${muiT('mh.testOutbound')}" ${dirty||delayResults.get(item.name)==='Testing'||!outboundSupportsDelay(item)||(!custom&&item.name!=='DIRECT')?'disabled':''}>${SF('thunderbolt')}</button></td><td><div class="mihomo-actions">${custom?`<button class="mihomo-icon" data-outbound-up="${esc(item.id)}" title="${muiT('mh.moveUp')}" ${position===0?'disabled':''}>${SF('arrow-up')}</button><button class="mihomo-icon" data-outbound-down="${esc(item.id)}" title="${muiT('mh.moveDown')}" ${position===draft.outbounds.length-1?'disabled':''}>${SF('arrow-down')}</button><button class="mihomo-icon" data-outbound-edit="${esc(item.id)}" title="${muiT('action.edit')}">${SF('edit')}</button><button class="mihomo-icon danger" data-outbound-delete="${esc(item.id)}" title="${muiT('common.delete')}">${SF('delete')}</button>`:'—'}</div></td></tr>`;
+      return `<tr><td>${index+1}</td><td class="mihomo-name">${esc(item.name)}</td><td data-label="${muiT('mh.colKind')}"><span class="mihomo-pill ${item.kind==='group'?'group':''}">${esc(kind)}</span></td><td data-label="${muiT('mh.colStrategy')}">${esc(type)}</td><td data-label="${muiT('mh.colMembers')}"><div class="mihomo-member-summary" title="${esc(item.address||'')}">${esc(item.address||'—')}</div>${vpnGateStatusHTML(item)}${groupStatusHTML(item)}</td><td data-label="Dialer Proxy"${item.dialerProxy?'':' data-empty'}>${esc(item.dialerProxy||'—')}</td>${showTraffic?'<td data-label="'+muiT('mh.colUpDown')+'">'+fmt(app.state?.state?.outboundTraffic?.[item.name]?.up||0)+' / '+fmt(app.state?.state?.outboundTraffic?.[item.name]?.down||0)+'</td>':''}<td data-label="${muiT('mh.colTestResult')}"${delayLabel(item.name)?'':' data-empty'}><span class="mihomo-delay-result" title="${esc(delayLabel(item.name))}">${esc(delayLabel(item.name)||'—')}</span></td><td data-label="${muiT('mh.colTest')}"><button type="button" class="mihomo-icon" data-test-outbound="${esc(item.name)}" title="${muiT('mh.testOutbound')}" ${dirty||delayResults.get(item.name)==='Testing'||!outboundSupportsDelay(item)||(!custom&&item.name!=='DIRECT')?'disabled':''}>${SF('thunderbolt')}</button></td><td><div class="mihomo-actions">${custom?`<button class="mihomo-icon" data-outbound-up="${esc(item.id)}" title="${muiT('mh.moveUp')}" ${position===0?'disabled':''}>${SF('arrow-up')}</button><button class="mihomo-icon" data-outbound-down="${esc(item.id)}" title="${muiT('mh.moveDown')}" ${position===draft.outbounds.length-1?'disabled':''}>${SF('arrow-down')}</button><button class="mihomo-icon" data-outbound-edit="${esc(item.id)}" title="${muiT('action.edit')}">${SF('edit')}</button><button class="mihomo-icon danger" data-outbound-delete="${esc(item.id)}" title="${muiT('common.delete')}">${SF('delete')}</button>`:'—'}</div></td></tr>`;
     }).join('')}</tbody></table></div>`;
     bindOutboundTable();
     $$('[data-test-outbound]',root).forEach(button=>button.onclick=()=>testOutbound(button));
   }
   function bindOutboundTable(){
+    $$('[data-group-pick]',root).forEach(button=>button.onclick=()=>openGroupModal(button.dataset.groupPick));
     $$('[data-outbound-edit]',root).forEach(button=>button.onclick=()=>openOutboundModal(button.dataset.outboundEdit));
     $$('[data-outbound-delete]',root).forEach(button=>button.onclick=()=>deleteOutbound(button.dataset.outboundDelete));
     $$('[data-outbound-up]',root).forEach(button=>button.onclick=()=>moveOutbound(button.dataset.outboundUp,-1));
@@ -90,6 +91,7 @@
       if(item.kind==='proxy'&&item.dialerProxy===name)result.push(`Dialer Proxy ${item.name}`);
     }
     for(const rule of draft.routingRules)if(rule.target===name)result.push(muiT('mh.depRule',{type:rule.type}));
+    for(const item of draft.proxyProviders)if(item.proxy===name)result.push(muiT('pp.member',{name:item.name}));
     if(currentWarpOutbound()?.name===name&&(draft.basics.warpDomains||[]).length)result.push('Basics / WARP Routing');
     return result;
   }
@@ -156,7 +158,7 @@
       <div class="mihomo-field full" data-kind="proxy" data-types="wireguard"><span>WireGuard</span><div class="mihomo-form-grid"><label class="mihomo-field"><span>Local IPv4 / CIDR</span><input name="wireGuardIp" placeholder="10.0.0.2/24"></label><label class="mihomo-field"><span>Local IPv6 / CIDR</span><input name="wireGuardIpv6" placeholder="fd00::2/64"></label><label class="mihomo-field"><span>Private Key</span><input name="wireGuardPrivateKey" autocomplete="off"></label><label class="mihomo-field"><span>Peer Public Key</span><input name="wireGuardPublicKey" autocomplete="off"></label><label class="mihomo-field"><span>Pre-shared Key</span><input name="wireGuardPreSharedKey" autocomplete="off"></label><label class="mihomo-field"><span>Reserved</span><input name="wireGuardReserved" pattern="[0-9]{1,3}( *, *[0-9]{1,3}){2}" placeholder="209,98,59"></label><label class="mihomo-field"><span>MTU</span><input name="wireGuardMtu" type="number" min="0" placeholder="1420"></label><label class="mihomo-field"><span>Persistent Keepalive</span><input name="wireGuardPersistentKeepalive" type="number" min="0"></label><label class="mihomo-field"><span>Workers</span><input name="wireGuardWorkers" type="number" min="0"></label><label class="mihomo-field"><span>DNS</span><input name="wireGuardDns" placeholder="1.1.1.1,8.8.8.8"></label><label class="mihomo-check"><input name="wireGuardRemoteDnsResolve" type="checkbox">Remote DNS Resolve</label><label class="mihomo-field"><span>Refresh Server IP (s)</span><input name="wireGuardRefreshServerIpInterval" type="number" min="0"></label></div></div>
       <div class="mihomo-field full" data-kind="proxy" data-types="openvpn"><span>OpenVPN</span><div class="mihomo-form-grid"><label class="mihomo-field"><span>Protocol</span><select name="openVpnProto"><option value="udp">udp</option><option value="tcp">tcp</option></select></label><label class="mihomo-field"><span>Device</span><select name="openVpnDev"><option value="tun">tun</option></select></label><label class="mihomo-field"><span>Cipher</span><select name="openVpnCipher"><option>AES-128-GCM</option><option>AES-192-GCM</option><option>AES-256-GCM</option><option>AES-128-CBC</option><option>AES-192-CBC</option><option>AES-256-CBC</option><option>CHACHA20-POLY1305</option></select></label><label class="mihomo-field"><span>Auth</span><select name="openVpnAuth"><option>SHA256</option><option>MD5</option><option>SHA1</option><option>SHA384</option><option>SHA512</option></select></label><label class="mihomo-field"><span>Data Ciphers</span><input name="openVpnDataCiphers" placeholder="AES-256-GCM,AES-128-GCM"></label><label class="mihomo-field"><span>Fallback Cipher</span><input name="openVpnDataCipherFallback"></label><label class="mihomo-field"><span>Comp LZO</span><select name="openVpnCompLzo"><option value="">none</option><option>yes</option><option>no</option><option>adaptive</option></select></label><label class="mihomo-field"><span>Key Direction</span><select name="openVpnKeyDirection"><option value="">bidirectional</option><option>0</option><option>1</option></select></label><label class="mihomo-field full"><span>CA PEM</span><textarea name="openVpnCa" rows="3"></textarea></label><label class="mihomo-field full"><span>Client Cert PEM</span><textarea name="openVpnCert" rows="3"></textarea></label><label class="mihomo-field full"><span>Client Key PEM</span><textarea name="openVpnKey" rows="3"></textarea></label><label class="mihomo-field full"><span>TLS Auth PEM</span><textarea name="openVpnTlsAuth" rows="3"></textarea></label><label class="mihomo-field full"><span>TLS Crypt PEM</span><textarea name="openVpnTlsCrypt" rows="3"></textarea></label><label class="mihomo-field full"><span>TLS Crypt v2 PEM</span><textarea name="openVpnTlsCryptV2" rows="3"></textarea></label><label class="mihomo-field"><span>Ping (s)</span><input name="openVpnPing" type="number" min="0"></label><label class="mihomo-field"><span>Ping Restart (s)</span><input name="openVpnPingRestart" type="number" min="0"></label><label class="mihomo-field"><span>Handshake Timeout (s)</span><input name="openVpnHandshakeTimeout" type="number" min="0"></label><label class="mihomo-field"><span>MTU</span><input name="openVpnMtu" type="number" min="0"></label><label class="mihomo-field"><span>DNS</span><input name="openVpnDns" placeholder="1.1.1.1,8.8.8.8"></label><label class="mihomo-check"><input name="openVpnRemoteDnsResolve" type="checkbox">Remote DNS Resolve</label></div></div>
       <div class="mihomo-field full" data-kind="proxy"><span>Common Options</span><div class="mihomo-checks"><label class="mihomo-check" data-types="ss,snell,socks5,vmess,vless,trojan,wireguard"><input name="udp" type="checkbox">UDP</label><label class="mihomo-check"><input name="tfo" type="checkbox">TCP Fast Open</label><label class="mihomo-check"><input name="mptcp" type="checkbox">MPTCP</label><label class="mihomo-check" data-types="socks5,http,vmess,vless,trojan,hysteria2,tuic"><input name="skipCertVerify" type="checkbox">Skip Certificate Verify</label></div></div>
-      <label class="mihomo-field full" data-kind="group"><span>Members</span><select name="proxies" multiple></select><small data-i18n="mh.membersNote">按 Ctrl / Cmd 多选；成员可以是代理、内置策略或其他无循环依赖的策略组。</small></label><label class="mihomo-field" data-kind="group" data-group-health><span>Test URL</span><input name="testUrl" value="${defaultTestURL}"></label><label class="mihomo-field" data-kind="group" data-group-health><span>Interval (seconds)</span><input name="interval" type="number" min="0" value="300"></label><label class="mihomo-field" data-kind="group" data-group-health><span>Timeout (ms)</span><input name="timeout" type="number" min="0" placeholder="5000"></label><label class="mihomo-field" data-kind="group" data-group-type="url-test"><span>Tolerance (ms)</span><input name="tolerance" type="number" min="0"></label><label class="mihomo-field" data-kind="group" data-group-type="load-balance"><span>Strategy</span><select name="strategy"><option value="consistent-hashing">consistent-hashing</option><option value="round-robin">round-robin</option><option value="sticky-sessions">sticky-sessions</option></select></label><label class="mihomo-field" data-kind="group" data-group-type="select"><span>Default Selected</span><select name="defaultSelected"></select></label><div class="mihomo-field" data-kind="group"><span>Group Options</span><label class="mihomo-check"><input name="disableUdp" type="checkbox">Disable UDP</label></div>
+      <label class="mihomo-field full" data-kind="group"><span>Members</span><select name="proxies" multiple></select><small data-i18n="mh.membersNote">按 Ctrl / Cmd 多选；成员可以是代理、内置策略或其他无循环依赖的策略组。</small></label><label class="mihomo-field full" data-kind="group" data-group-providers><span data-i18n="pp.title">Subscription Sources</span><select name="use" multiple></select><small data-i18n="pp.useNote">Their nodes join the group. If they have no nodes, connections are refused.</small></label><label class="mihomo-field" data-kind="group" data-group-health><span>Test URL</span><input name="testUrl" value="${defaultTestURL}"></label><label class="mihomo-field" data-kind="group" data-group-health><span>Interval (seconds)</span><input name="interval" type="number" min="0" value="300"></label><label class="mihomo-field" data-kind="group" data-group-health><span>Timeout (ms)</span><input name="timeout" type="number" min="0" placeholder="5000"></label><label class="mihomo-field" data-kind="group" data-group-type="url-test"><span>Tolerance (ms)</span><input name="tolerance" type="number" min="0"></label><label class="mihomo-field" data-kind="group" data-group-type="load-balance"><span>Strategy</span><select name="strategy"><option value="consistent-hashing">consistent-hashing</option><option value="round-robin">round-robin</option><option value="sticky-sessions">sticky-sessions</option></select></label><label class="mihomo-field" data-kind="group" data-group-type="select"><span>Default Selected</span><select name="defaultSelected"></select></label><div class="mihomo-field" data-kind="group"><span>Group Options</span><label class="mihomo-check"><input name="disableUdp" type="checkbox">Disable UDP</label></div>
     </div></div><div id="outbound-yaml-panel" role="tabpanel" aria-labelledby="outbound-yaml-tab" hidden>
       <div class="outbound-link-row"><label for="outbound-share-link">Link</label><input id="outbound-share-link" type="text" autocomplete="off" spellcheck="false" placeholder="vmess:// / vless:// / trojan:// / ss:// / hysteria2://"><button type="button" id="outbound-parse-link" title="Parse Link to YAML" aria-label="Parse Link to YAML" data-i18n-title="mh.parseLink" data-i18n-aria="mh.parseLink">${SF('edit')}</button></div>
       <div class="outbound-yaml-editor"><pre id="outbound-yaml-lines" aria-hidden="true">1</pre><textarea id="outbound-yaml" aria-label="Outbound YAML" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea></div>
@@ -174,6 +176,7 @@
     $('#mihomo-outbound-form').elements.snellVersion.onchange=syncSnellOutboundForm;
     $('#mihomo-outbound-form').elements.snellObfsMode.onchange=syncSnellOutboundForm;
     $('#mihomo-outbound-form').elements.proxies.onchange=()=>syncGroupDefaultOptions();
+    $('#mihomo-outbound-form').elements.use.onchange=syncOutboundForm;
     $$('[data-outbound-mode]').forEach(button=>button.onclick=()=>switchOutboundMode(button.dataset.outboundMode));
     $('#outbound-parse-link').onclick=parseOutboundLink;
     $('#outbound-share-link').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();parseOutboundLink();}};
@@ -191,7 +194,7 @@
     const yamlDraft=$('#outbound-yaml').value,linkDraft=$('#outbound-share-link').value;
     form.reset();form.elements.kind.value=item.kind||'proxy';populateOutboundTypes(form,item.type);syncOutboundTargets(item);
     for(const field of form.querySelectorAll('[name]')){
-      if(['kind','type','proxies','defaultSelected'].includes(field.name))continue;
+      if(['kind','type','proxies','use','defaultSelected'].includes(field.name))continue;
       setFormValue(form,field.name,item[field.name]??(field.type==='checkbox'?false:''));
     }
     form.elements.tls.value=String(!!item.tls);
@@ -203,6 +206,7 @@
     form.elements.openVpnAuth.value=item.openVpnAuth||'SHA256';
     form.elements.snellVersion.value=String(item.snellVersion||1);
     for(const option of form.elements.proxies.options)option.selected=(item.proxies||[]).includes(option.value);
+    form.elements.use.innerHTML=[...new Set([...draft.proxyProviders.map(provider=>provider.name),...(item.use||[])])].map(name=>`<option value="${esc(name)}" ${(item.use||[]).includes(name)?'selected':''}>${esc(name)}</option>`).join('');
     syncOutboundForm();syncGroupDefaultOptions(item.defaultSelected||'');
     $('#outbound-yaml').value=yamlDraft;$('#outbound-share-link').value=linkDraft;syncYAMLLines();
   }
@@ -237,7 +241,8 @@
     $$('[data-network]',form).forEach(field=>field.hidden=kind!=='proxy'||!['vmess','vless','trojan'].includes(type)||field.dataset.network!==network);
     $$('[data-group-health]',form).forEach(field=>field.hidden=kind!=='group'||type==='select');
     $$('[data-group-type]',form).forEach(field=>field.hidden=kind!=='group'||field.dataset.groupType!==type);
-    form.elements.server.required=kind==='proxy'&&type!=='direct';form.elements.port.required=kind==='proxy'&&type!=='direct';form.elements.proxies.required=kind==='group';
+    form.elements.server.required=kind==='proxy'&&type!=='direct';form.elements.port.required=kind==='proxy'&&type!=='direct';form.elements.proxies.required=kind==='group'&&!form.elements.use.selectedOptions.length;
+    $('[data-group-providers]',form).hidden=kind!=='group'||!form.elements.use.options.length;
     for(const field of form.querySelectorAll('#outbound-form-panel [name]'))field.disabled=!!field.closest('[hidden]');
     syncSnellOutboundForm();
     syncGroupDefaultOptions();
@@ -263,7 +268,7 @@
     const form=$('#mihomo-outbound-form'),kind=form.elements.kind.value,type=form.elements.type.value;
     const csv=value=>String(value||'').split(',').map(part=>part.trim()).filter(Boolean);
     const csvInts=value=>csv(value).map(part=>Number(part)).filter(Number.isFinite);
-    const item={...clone(editingOriginal||{}),id:form.elements.id.value||freshID('outbound'),kind,name:form.elements.name.value.trim(),type,server:type==='direct'?'':form.elements.server.value.trim(),port:type==='direct'?0:Number(form.elements.port.value)||0,username:form.elements.username.value.trim(),password:form.elements.password.value,snellPsk:form.elements.snellPsk.value,snellVersion:Number(form.elements.snellVersion.value)||1,snellReuse:form.elements.snellReuse.checked,snellObfsMode:form.elements.snellObfsMode.value,snellObfsHost:form.elements.snellObfsHost.value.trim(),uuid:form.elements.uuid.value.trim(),alterId:Number(form.elements.alterId.value)||0,cipher:type==='vmess'?form.elements.vmessCipher.value:form.elements.cipher.value,udp:form.elements.udp.checked,tls:form.elements.tls.value==='true',skipCertVerify:form.elements.skipCertVerify.checked,sni:form.elements.sni.value.trim(),alpn:form.elements.alpn.value.trim(),network:form.elements.network.value,wsPath:form.elements.wsPath.value.trim(),wsHost:form.elements.wsHost.value.trim(),grpcServiceName:form.elements.grpcServiceName.value.trim(),flow:form.elements.flow.value.trim(),encryption:form.elements.encryption.value.trim(),clientFingerprint:form.elements.clientFingerprint.value.trim(),ipVersion:form.elements.ipVersion.value,dialerProxy:form.elements.dialerProxy.value,interfaceName:form.elements.interfaceName.value.trim(),routingMark:Number(form.elements.routingMark.value)||0,tfo:form.elements.tfo.checked,mptcp:form.elements.mptcp.checked,wireGuardIp:form.elements.wireGuardIp.value.trim(),wireGuardIpv6:form.elements.wireGuardIpv6.value.trim(),wireGuardPrivateKey:form.elements.wireGuardPrivateKey.value.trim(),wireGuardPublicKey:form.elements.wireGuardPublicKey.value.trim(),wireGuardPreSharedKey:form.elements.wireGuardPreSharedKey.value.trim(),wireGuardReserved:csvInts(form.elements.wireGuardReserved.value),wireGuardPersistentKeepalive:Number(form.elements.wireGuardPersistentKeepalive.value)||0,wireGuardMtu:Number(form.elements.wireGuardMtu.value)||0,wireGuardWorkers:Number(form.elements.wireGuardWorkers.value)||0,wireGuardDns:csv(form.elements.wireGuardDns.value),wireGuardRemoteDnsResolve:form.elements.wireGuardRemoteDnsResolve.checked,wireGuardRefreshServerIpInterval:Number(form.elements.wireGuardRefreshServerIpInterval.value)||0,openVpnProto:form.elements.openVpnProto.value,openVpnDev:form.elements.openVpnDev.value,openVpnCipher:form.elements.openVpnCipher.value,openVpnDataCiphers:csv(form.elements.openVpnDataCiphers.value),openVpnDataCipherFallback:form.elements.openVpnDataCipherFallback.value.trim(),openVpnAuth:form.elements.openVpnAuth.value,openVpnCompLzo:form.elements.openVpnCompLzo.value,openVpnCa:form.elements.openVpnCa.value.trim(),openVpnCert:form.elements.openVpnCert.value.trim(),openVpnKey:form.elements.openVpnKey.value.trim(),openVpnTlsAuth:form.elements.openVpnTlsAuth.value.trim(),openVpnKeyDirection:form.elements.openVpnKeyDirection.value,openVpnTlsCrypt:form.elements.openVpnTlsCrypt.value.trim(),openVpnTlsCryptV2:form.elements.openVpnTlsCryptV2.value.trim(),openVpnPing:Number(form.elements.openVpnPing.value)||0,openVpnPingRestart:Number(form.elements.openVpnPingRestart.value)||0,openVpnHandshakeTimeout:Number(form.elements.openVpnHandshakeTimeout.value)||0,openVpnMtu:Number(form.elements.openVpnMtu.value)||0,openVpnDns:csv(form.elements.openVpnDns.value),openVpnRemoteDnsResolve:form.elements.openVpnRemoteDnsResolve.checked,up:form.elements.up.value.trim(),down:form.elements.down.value.trim(),obfs:form.elements.obfs.value,obfsPassword:form.elements.obfsPassword.value,token:form.elements.token.value.trim(),congestionController:form.elements.congestionController.value,udpRelayMode:form.elements.udpRelayMode.value,proxies:orderedMembers(form),testUrl:form.elements.testUrl.value.trim(),interval:Number(form.elements.interval.value)||0,timeout:Number(form.elements.timeout.value)||0,tolerance:Number(form.elements.tolerance.value)||0,strategy:form.elements.strategy.value,defaultSelected:form.elements.defaultSelected.value,disableUdp:form.elements.disableUdp.checked};
+    const item={...clone(editingOriginal||{}),id:form.elements.id.value||freshID('outbound'),kind,name:form.elements.name.value.trim(),type,server:type==='direct'?'':form.elements.server.value.trim(),port:type==='direct'?0:Number(form.elements.port.value)||0,username:form.elements.username.value.trim(),password:form.elements.password.value,snellPsk:form.elements.snellPsk.value,snellVersion:Number(form.elements.snellVersion.value)||1,snellReuse:form.elements.snellReuse.checked,snellObfsMode:form.elements.snellObfsMode.value,snellObfsHost:form.elements.snellObfsHost.value.trim(),uuid:form.elements.uuid.value.trim(),alterId:Number(form.elements.alterId.value)||0,cipher:type==='vmess'?form.elements.vmessCipher.value:form.elements.cipher.value,udp:form.elements.udp.checked,tls:form.elements.tls.value==='true',skipCertVerify:form.elements.skipCertVerify.checked,sni:form.elements.sni.value.trim(),alpn:form.elements.alpn.value.trim(),network:form.elements.network.value,wsPath:form.elements.wsPath.value.trim(),wsHost:form.elements.wsHost.value.trim(),grpcServiceName:form.elements.grpcServiceName.value.trim(),flow:form.elements.flow.value.trim(),encryption:form.elements.encryption.value.trim(),clientFingerprint:form.elements.clientFingerprint.value.trim(),ipVersion:form.elements.ipVersion.value,dialerProxy:form.elements.dialerProxy.value,interfaceName:form.elements.interfaceName.value.trim(),routingMark:Number(form.elements.routingMark.value)||0,tfo:form.elements.tfo.checked,mptcp:form.elements.mptcp.checked,wireGuardIp:form.elements.wireGuardIp.value.trim(),wireGuardIpv6:form.elements.wireGuardIpv6.value.trim(),wireGuardPrivateKey:form.elements.wireGuardPrivateKey.value.trim(),wireGuardPublicKey:form.elements.wireGuardPublicKey.value.trim(),wireGuardPreSharedKey:form.elements.wireGuardPreSharedKey.value.trim(),wireGuardReserved:csvInts(form.elements.wireGuardReserved.value),wireGuardPersistentKeepalive:Number(form.elements.wireGuardPersistentKeepalive.value)||0,wireGuardMtu:Number(form.elements.wireGuardMtu.value)||0,wireGuardWorkers:Number(form.elements.wireGuardWorkers.value)||0,wireGuardDns:csv(form.elements.wireGuardDns.value),wireGuardRemoteDnsResolve:form.elements.wireGuardRemoteDnsResolve.checked,wireGuardRefreshServerIpInterval:Number(form.elements.wireGuardRefreshServerIpInterval.value)||0,openVpnProto:form.elements.openVpnProto.value,openVpnDev:form.elements.openVpnDev.value,openVpnCipher:form.elements.openVpnCipher.value,openVpnDataCiphers:csv(form.elements.openVpnDataCiphers.value),openVpnDataCipherFallback:form.elements.openVpnDataCipherFallback.value.trim(),openVpnAuth:form.elements.openVpnAuth.value,openVpnCompLzo:form.elements.openVpnCompLzo.value,openVpnCa:form.elements.openVpnCa.value.trim(),openVpnCert:form.elements.openVpnCert.value.trim(),openVpnKey:form.elements.openVpnKey.value.trim(),openVpnTlsAuth:form.elements.openVpnTlsAuth.value.trim(),openVpnKeyDirection:form.elements.openVpnKeyDirection.value,openVpnTlsCrypt:form.elements.openVpnTlsCrypt.value.trim(),openVpnTlsCryptV2:form.elements.openVpnTlsCryptV2.value.trim(),openVpnPing:Number(form.elements.openVpnPing.value)||0,openVpnPingRestart:Number(form.elements.openVpnPingRestart.value)||0,openVpnHandshakeTimeout:Number(form.elements.openVpnHandshakeTimeout.value)||0,openVpnMtu:Number(form.elements.openVpnMtu.value)||0,openVpnDns:csv(form.elements.openVpnDns.value),openVpnRemoteDnsResolve:form.elements.openVpnRemoteDnsResolve.checked,up:form.elements.up.value.trim(),down:form.elements.down.value.trim(),obfs:form.elements.obfs.value,obfsPassword:form.elements.obfsPassword.value,token:form.elements.token.value.trim(),congestionController:form.elements.congestionController.value,udpRelayMode:form.elements.udpRelayMode.value,proxies:orderedMembers(form),use:Array.from(form.elements.use.selectedOptions).map(option=>option.value),testUrl:form.elements.testUrl.value.trim(),interval:Number(form.elements.interval.value)||0,timeout:Number(form.elements.timeout.value)||0,tolerance:Number(form.elements.tolerance.value)||0,strategy:form.elements.strategy.value,defaultSelected:form.elements.defaultSelected.value,disableUdp:form.elements.disableUdp.checked};
     return item;
   }
   function importRequest(extra){return {context:draft.outbounds,editingId:editingOutbound,...extra};}
@@ -306,7 +311,8 @@
       setYAML(response.yaml);
     }catch(error){showImportError(error.message);}finally{setImportBusy(false);}
   }
-  function renameReferences(items,rules,oldName,newName){
+  function renameReferences(items,rules,oldName,newName,providers){
+    for(const provider of providers||[])if(provider.proxy===oldName)provider.proxy=newName;
     for(const candidate of items){
       candidate.proxies=(candidate.proxies||[]).map(name=>name===oldName?newName:name);
       if(candidate.defaultSelected===oldName)candidate.defaultSelected=newName;
@@ -332,10 +338,188 @@
       if(index>=0){
         const previous=next.outbounds[index],item=response.outbounds[0];item.id=editingOutbound;
         next.outbounds[index]=item;
-        if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name);
+        if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name,next.proxyProviders);
       }else next.outbounds.push(...response.outbounds);
       draft=next;closeModal($('#mihomo-outbound-modal'));markDirty();
     }catch(error){showImportError(error.message);}finally{setImportBusy(false);}
+  }
+
+  // The node a group uses right now lives in the running core, not in the draft.
+  let groupStatuses=[],groupsFetching=false,groupsFetchedAt=0,pickedGroup=null,groupBusy='';
+  async function refreshGroups(){
+    if(groupsFetching||app.currentView!=='mihomo'||!draft.outbounds.some(item=>item.kind==='group')||Date.now()-groupsFetchedAt<3000)return;
+    groupsFetching=true;groupsFetchedAt=Date.now();
+    const before=JSON.stringify(groupStatuses);
+    try{groupStatuses=await api('/api/mihomo/groups')||[];}catch{groupStatuses=[];}
+    finally{groupsFetching=false;}
+    if(currentTab==='outbounds'&&JSON.stringify(groupStatuses)!==before)renderOutbounds();
+  }
+  function groupStatusHTML(item){
+    const status=item.kind==='group'&&groupStatuses.find(entry=>entry.name===item.name);
+    if(!status)return '';
+    const label=muiT('pg.current',{name:status.now});
+    return `<div class="vpngate-row-status group-status"><span class="vpngate-row-detail" title="${esc(label)}">${esc(label)}</span>${status.selectable&&item.type==='select'?`<button type="button" class="mihomo-icon" data-group-pick="${esc(item.name)}" title="${muiT('pg.switch')}" aria-label="${muiT('pg.switch')}">${SF('swap')}</button>`:''}</div>`;
+  }
+  function ensureGroupModal(){
+    if($('#mihomo-group-modal'))return;
+    const modal=document.createElement('div');modal.className='modal-backdrop';modal.id='mihomo-group-modal';
+    modal.innerHTML=`<section class="modal-panel mihomo-modal group-pick-modal" role="dialog" aria-modal="true" aria-labelledby="group-pick-title"><header class="modal-titlebar"><span id="group-pick-title"></span><button type="button" class="modal-close" id="group-pick-close">${SF('close')}</button></header><div class="modal-content"><div class="mihomo-form-note" data-i18n="pg.note"></div><div class="group-pick-tools"><div class="mihomo-field"><input id="group-pick-search" type="search" autocomplete="off" spellcheck="false"></div><button type="button" class="outline-btn" id="group-pick-test">${SF('thunderbolt')} <span data-i18n="pp.test"></span></button></div><label class="mihomo-check"><input type="checkbox" id="group-pick-close-connections"><span data-i18n="pg.closeConnections"></span></label><div class="mihomo-form-error" id="group-pick-error" role="alert" hidden></div><div class="group-pick-list" id="group-pick-list"></div></div></section>`;
+    document.body.appendChild(modal);muiApply(modal);
+    $('#group-pick-close').onclick=()=>closeModal(modal);
+    modal.onclick=event=>{if(event.target===modal)closeModal(modal);};
+    $('#group-pick-search').oninput=renderGroupModal;
+    $('#group-pick-test').onclick=()=>groupRequest({action:'test'});
+  }
+  function renderGroupModal(){
+    const query=$('#group-pick-search').value.trim().toLowerCase(),box=$('#group-pick-list');
+    $('#group-pick-title').textContent=muiT('pg.title',{name:pickedGroup.name});
+    $('#group-pick-search').placeholder=muiT('inbounds.searchPh');$('#group-pick-search').setAttribute('aria-label',muiT('inbounds.searchPh'));
+    $('#group-pick-test').disabled=!!groupBusy||!pickedGroup.nodes;
+    if(!pickedGroup.nodes){box.innerHTML='';return;}
+    const nodes=pickedGroup.nodes.filter(node=>node.name.toLowerCase().includes(query));
+    box.innerHTML=nodes.map(node=>{
+      const active=node.name===pickedGroup.now,delay=groupBusy==='test'?'…':node.delay?node.delay+' ms':node.tested?muiT('pg.timeout'):'—';
+      return `<button type="button" class="group-pick-node${active?' active':''}" data-group-node="${esc(node.name)}" aria-pressed="${active}" ${groupBusy?'disabled':''}><span class="group-pick-name">${esc(node.name)}</span>${active?`<span class="mihomo-pill group">${muiT('pg.inUse')}</span>`:''}<bdi class="group-pick-delay${node.tested&&!node.delay?' failed':''}"${node.delay?' dir="ltr"':''}>${esc(delay)}</bdi></button>`;
+    }).join('')||`<div class="mihomo-empty">${muiT('pg.empty')}</div>`;
+    $$('[data-group-node]',box).forEach(button=>button.onclick=()=>{if(button.dataset.groupNode!==pickedGroup.now)groupRequest({action:'select',node:button.dataset.groupNode,closeConnections:$('#group-pick-close-connections').checked});});
+  }
+  function showGroupError(message){const box=$('#group-pick-error');box.textContent=message;box.hidden=!message;}
+  async function groupRequest(input){
+    if(groupBusy)return;
+    const target=pickedGroup;groupBusy=input?input.action:'load';showGroupError('');renderGroupModal();
+    try{
+      const detail=input?await api('/api/mihomo/groups',{method:'POST',body:JSON.stringify({name:target.name,...input})}):await api('/api/mihomo/groups?name='+encodeURIComponent(target.name));
+      const old=new Map((target.nodes||[]).map(node=>[node.name,node]));
+      // Switching does not measure anything: keep the delays already on screen.
+      if(input?.action==='select')for(const node of detail.nodes)if(old.get(node.name)?.tested)Object.assign(node,old.get(node.name));
+      Object.assign(target,{now:detail.now,nodes:detail.nodes});
+      const status=groupStatuses.find(entry=>entry.name===target.name);if(status)status.now=detail.now;
+      if(input?.action==='select')toast(muiT(detail.closed?'pg.switchedClosed':'pg.switched',{group:target.name,name:detail.now,count:detail.closed||0}));
+    }catch(error){if(target===pickedGroup)showGroupError(error.message);}
+    finally{groupBusy='';renderGroupModal();if(currentTab==='outbounds')renderOutbounds();}
+  }
+  function openGroupModal(name){
+    if(groupBusy)return;
+    ensureGroupModal();pickedGroup={name,now:'',nodes:null};$('#group-pick-search').value='';$('#group-pick-close-connections').checked=false;
+    openModal('mihomo-group-modal');groupRequest();
+  }
+
+  // Proxy providers ("subscription sources"): Mihomo downloads the nodes, the draft
+  // only holds the link and its options.
+  const providerErrors=new Map(),providerBusy=new Map();
+  let providerStatuses=[],providerFetching=false,providerFetchedAt=0,editingProvider='';
+  function providerPending(item){
+    const saved=(app.state?.state?.proxyProviders||[]).find(candidate=>candidate.id===item.id);
+    return !saved||JSON.stringify(saved)!==JSON.stringify(item);
+  }
+  async function refreshProviders(force=false){
+    if(providerFetching||app.currentView!=='mihomo'||!(app.state?.state?.proxyProviders||[]).length||(!force&&Date.now()-providerFetchedAt<3000))return;
+    providerFetching=true;providerFetchedAt=Date.now();
+    try{providerStatuses=await api('/api/mihomo/providers')||[];}catch{providerStatuses=[];}
+    finally{providerFetching=false;}
+    if(currentTab==='outbounds')renderProviders();
+  }
+  function providerHost(link){try{return new URL(link).host;}catch{return '—';}}
+  function providerNodesHTML(item,status){
+    if(providerPending(item))return `<span class="mihomo-pill">${esc(muiT('mh.vpngatePending'))}</span>`;
+    if(!status?.loaded)return `<span class="mihomo-pill" title="${esc(muiT('pp.notLoadedNote'))}">${esc(muiT('pp.notLoaded'))}</span>`;
+    if(!status.nodes)return `<span class="mihomo-pill fallback" title="${esc(muiT('pp.noNodesNote'))}">${esc(muiT('pp.noNodes'))}</span>`;
+    const text=status.tested?muiT('pp.nodesAlive',{alive:status.alive,total:status.nodes}):muiT('pp.nodesTotal',{total:status.nodes});
+    return `<span class="mihomo-pill ${status.tested&&!status.alive?'fallback':'group'}">${esc(text)}</span>${status.bestDelay?` <bdi dir="ltr" class="vpngate-row-detail">${status.bestDelay} ms</bdi>`:''}`;
+  }
+  function renderProviders(){
+    const box=$('#mihomo-provider-table');
+    if(!draft.proxyProviders.length){box.innerHTML='';return;}
+    box.innerHTML=`<h3 class="mihomo-subhead">${muiT('pp.title')}</h3><div class="mihomo-table-wrap"><table class="mihomo-table m-cards"><thead><tr><th>#</th><th>${muiT('mh.colName')}</th><th>${muiT('pp.colSource')}</th><th>${muiT('pp.colNodes')}</th><th>${muiT('pp.colUpdated')}</th><th>${muiT('pp.colTraffic')}</th><th>${muiT('pp.colExpiry')}</th><th>${muiT('mh.colActions')}</th></tr></thead><tbody>${draft.proxyProviders.map((item,index)=>{
+      const pending=providerPending(item),status=pending?null:providerStatuses.find(entry=>entry.name===item.name),busy=providerBusy.get(item.name),error=pending?'':providerErrors.get(item.name),ready=status?.loaded&&!busy;
+      const updated=status?.updatedAt?new Date(status.updatedAt).toLocaleString():'',traffic=status?.total?fmt(status.used||0)+' / '+fmt(status.total):'',expiry=status?.expire?new Date(status.expire*1000).toLocaleDateString():'';
+      const cell=(label,value)=>`<td data-label="${label}"${value?'':' data-empty'}><bdi dir="ltr">${esc(value||'—')}</bdi></td>`;
+      return `<tr><td>${index+1}</td><td class="mihomo-name">${esc(item.name)}</td>${cell(muiT('pp.colSource'),providerHost(item.url))}<td data-label="${muiT('pp.colNodes')}"><div>${providerNodesHTML(item,status)}${error?`<div class="vpngate-status-error">${esc(error)}</div>`:''}</div></td>${cell(muiT('pp.colUpdated'),updated)}${cell(muiT('pp.colTraffic'),traffic)}${cell(muiT('pp.colExpiry'),expiry)}<td><div class="mihomo-actions"><button type="button" class="mihomo-icon" data-provider-update="${esc(item.name)}" title="${muiT('pp.updateNow')}" ${ready?'':'disabled'}>${SF('sync')}</button><button type="button" class="mihomo-icon" data-provider-test="${esc(item.name)}" title="${muiT('pp.test')}" ${ready&&status.nodes?'':'disabled'}>${SF('thunderbolt')}</button><button type="button" class="mihomo-icon" data-provider-edit="${esc(item.id)}" title="${muiT('action.edit')}">${SF('edit')}</button><button type="button" class="mihomo-icon danger" data-provider-delete="${esc(item.id)}" title="${muiT('common.delete')}">${SF('delete')}</button></div></td></tr>`;
+    }).join('')}</tbody></table></div>`;
+    $$('[data-provider-update]',box).forEach(button=>button.onclick=()=>providerAction(button.dataset.providerUpdate,'update'));
+    $$('[data-provider-test]',box).forEach(button=>button.onclick=()=>providerAction(button.dataset.providerTest,'test'));
+    $$('[data-provider-edit]',box).forEach(button=>button.onclick=()=>openProviderModal(button.dataset.providerEdit));
+    $$('[data-provider-delete]',box).forEach(button=>button.onclick=()=>deleteProvider(button.dataset.providerDelete));
+  }
+  async function providerAction(name,action){
+    providerBusy.set(name,action);providerErrors.delete(name);renderProviders();
+    try{
+      providerStatuses=await api('/api/mihomo/providers',{method:'POST',body:JSON.stringify({name,action})})||[];providerFetchedAt=Date.now();
+      const status=providerStatuses.find(item=>item.name===name);
+      toast(action==='update'?muiT('pp.updated',{name,total:status?.nodes||0}):muiT('pp.tested',{name,alive:status?.alive||0,total:status?.nodes||0}));
+    }catch(error){providerErrors.set(name,error.message);toast(error.message,true);}
+    finally{providerBusy.delete(name);if(currentTab==='outbounds')renderProviders();}
+  }
+  async function deleteProvider(id){
+    const item=draft.proxyProviders.find(candidate=>candidate.id===id);if(!item)return;
+    const groups=draft.outbounds.filter(group=>(group.use||[]).includes(item.name)).map(group=>muiT('mh.depGroup',{name:group.name}));
+    if(groups.length){toast(muiT('mh.cannotDelete',{deps:groups.join(muiT('common.listSep')),name:item.name}),true);return;}
+    if(!await muiConfirm(muiT('pp.confirmDelete',{name:item.name}),{danger:true}))return;
+    draft.proxyProviders=draft.proxyProviders.filter(candidate=>candidate.id!==id);markDirty();
+  }
+  function ensureProviderModal(){
+    if($('#mihomo-provider-modal'))return;
+    const modal=document.createElement('div');modal.className='modal-backdrop';modal.id='mihomo-provider-modal';
+    modal.innerHTML=`<section class="modal-panel mihomo-modal" role="dialog" aria-modal="true" aria-labelledby="mihomo-provider-title"><header class="modal-titlebar"><span id="mihomo-provider-title"></span><button type="button" class="modal-close" data-provider-close>${SF('close')}</button></header><form id="mihomo-provider-form" autocomplete="off"><div class="modal-content"><div class="mihomo-form-note" data-i18n="pp.note"></div><div class="mihomo-form-grid">
+      <label class="mihomo-field"><span data-i18n="mh.colName"></span><input name="name" maxlength="128" required></label><label class="mihomo-field"><span data-i18n="pp.interval"></span><input name="updateHours" type="number" min="1" max="720" step="1" required></label>
+      <label class="mihomo-field full"><span data-i18n="pp.url"></span><input name="url" type="url" dir="ltr" inputmode="url" required spellcheck="false" placeholder="https://"><small data-i18n="pp.urlNote"></small></label>
+      <label class="mihomo-field"><span data-i18n="pp.filter"></span><input name="filter" dir="ltr" maxlength="1024" spellcheck="false" placeholder="HK|SG"><small data-i18n="pp.filterNote"></small></label><label class="mihomo-field"><span data-i18n="pp.excludeFilter"></span><input name="excludeFilter" dir="ltr" maxlength="1024" spellcheck="false" placeholder="expire|traffic"></label>
+      <label class="mihomo-field"><span data-i18n="pp.prefix"></span><input name="prefix" maxlength="64"><small data-i18n="pp.prefixNote"></small></label><label class="mihomo-field"><span data-i18n="pp.proxy"></span><select name="proxy"></select><small data-i18n="pp.proxyNote"></small></label>
+      <div class="mihomo-field full" data-provider-new><label class="mihomo-check"><input name="createGroup" type="checkbox"><span data-i18n="pp.createGroup"></span></label></div>
+      <label class="mihomo-field" data-provider-new data-provider-group><span data-i18n="pp.groupName"></span><input name="groupName" maxlength="128"></label><label class="mihomo-field" data-provider-new data-provider-group><span data-i18n="pp.groupType"></span><select name="groupType"><option value="url-test" data-i18n="pp.typeUrlTest"></option><option value="select" data-i18n="pp.typeSelect"></option></select><small data-i18n="pp.groupNote"></small></label>
+      </div><div class="mihomo-form-error" id="mihomo-provider-error" role="alert" hidden></div></div><footer class="modal-footer"><button type="button" class="outline-btn" data-provider-close data-i18n="common.cancel"></button><button type="submit" class="primary-btn" id="mihomo-provider-apply" data-i18n="mh.applyToDraft"></button></footer></form></section>`;
+    document.body.appendChild(modal);muiApply(modal);
+    const form=$('#mihomo-provider-form');
+    $$('[data-provider-close]',modal).forEach(button=>button.onclick=()=>closeModal(modal));
+    modal.onclick=event=>{if(event.target===modal)closeModal(modal);};
+    form.onsubmit=saveProviderDraft;
+    form.elements.createGroup.onchange=syncProviderForm;
+    form.elements.groupName.oninput=()=>{form.dataset.groupNamed=form.elements.groupName.value?'1':'';};
+    form.elements.name.oninput=()=>{if(!form.dataset.groupNamed)form.elements.groupName.value=form.elements.name.value.trim()?form.elements.name.value.trim()+'-Group':'';};
+  }
+  function syncProviderForm(){
+    const form=$('#mihomo-provider-form'),create=!editingProvider&&form.elements.createGroup.checked;
+    $$('[data-provider-new]',form).forEach(field=>field.hidden=!!editingProvider||(field.hasAttribute('data-provider-group')&&!create));
+    form.elements.groupName.required=create;
+  }
+  function openProviderModal(id=''){
+    ensureProviderModal();editingProvider=id;
+    const form=$('#mihomo-provider-form'),item=draft.proxyProviders.find(candidate=>candidate.id===id)||{updateHours:24,proxy:'DIRECT'};
+    form.reset();form.dataset.groupNamed='';showProviderError('');
+    form.elements.proxy.innerHTML=['DIRECT',...draft.outbounds.map(outbound=>outbound.name)].map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('');
+    for(const name of ['name','url','updateHours','filter','excludeFilter','prefix'])form.elements[name].value=item[name]??'';
+    form.elements.proxy.value=item.proxy||'DIRECT';form.elements.createGroup.checked=!id;form.elements.groupType.value='url-test';
+    syncProviderForm();$('#mihomo-provider-title').textContent=muiT(id?'pp.edit':'pp.add');openModal('mihomo-provider-modal');form.elements.name.focus();
+  }
+  function showProviderError(message){const box=$('#mihomo-provider-error');box.textContent=message;box.hidden=!message;if(message)box.scrollIntoView({block:'nearest'});}
+  async function saveProviderDraft(event){
+    event.preventDefault();
+    const form=event.currentTarget,value=name=>form.elements[name].value.trim(),apply=$('#mihomo-provider-apply');
+    const previous=draft.proxyProviders.find(item=>item.id===editingProvider),create=!previous&&form.elements.createGroup.checked;
+    // The key order follows the server's, so an unchanged source is not shown as pending.
+    const item={id:previous?.id||freshID('provider'),name:value('name'),url:value('url'),updateHours:Number(form.elements.updateHours.value)};
+    for(const name of ['filter','excludeFilter'])if(value(name))item[name]=value(name);
+    if(form.elements.prefix.value)item.prefix=form.elements.prefix.value;
+    item.proxy=form.elements.proxy.value;
+    const taken=new Set([...draft.outbounds.map(outbound=>outbound.name),...draft.proxyProviders.filter(entry=>entry!==previous).map(entry=>entry.name),...builtins]);
+    for(const name of create?[item.name,value('groupName')]:[item.name]){
+      if(taken.has(name)||name.toLowerCase()==='default'){showProviderError(muiT('pp.nameTaken',{name}));return;}
+      taken.add(name);
+    }
+    apply.disabled=true;showProviderError('');
+    try{
+      const next=clone(draft);
+      if(create){
+        const outbound={id:freshID('outbound'),kind:'group',name:value('groupName'),type:form.elements.groupType.value,proxies:[],use:[item.name],testUrl:draft.basics.outboundTestUrl||defaultTestURL,interval:300};
+        const exported=await api('/api/mihomo/outbound/parse',{method:'POST',body:JSON.stringify({outbound})});
+        const response=await api('/api/mihomo/outbound/parse',{method:'POST',body:JSON.stringify({context:draft.outbounds,yaml:exported.yaml})});
+        next.outbounds.push(...response.outbounds);
+      }
+      const index=next.proxyProviders.findIndex(entry=>entry.id===item.id);
+      if(index>=0)next.proxyProviders[index]=item;else next.proxyProviders.push(item);
+      if(previous&&previous.name!==item.name)for(const group of next.outbounds)for(const target of [group,group.native])if(Array.isArray(target?.use))target.use=target.use.map(name=>name===previous.name?item.name:name);
+      draft=next;closeModal($('#mihomo-provider-modal'));markDirty();
+    }catch(error){showProviderError(error.message);}finally{apply.disabled=false;}
   }
 
   function rulePayloadHint(type){
@@ -632,7 +816,7 @@
     try{
       const item=clone(await api('/api/mihomo/vpngate/outbound',{method:'POST',body:JSON.stringify(config)})),next=clone(draft),editing=vpngateEditingId?next.outbounds.findIndex(candidate=>candidate.id===vpngateEditingId):-1;
       item.id=editing>=0?vpngateEditingId:freshID('vpngate');
-      if(editing>=0){const previous=next.outbounds[editing];next.outbounds[editing]=item;if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name);}else next.outbounds.push(item);
+      if(editing>=0){const previous=next.outbounds[editing];next.outbounds[editing]=item;if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name,next.proxyProviders);}else next.outbounds.push(item);
       draft=next;markDirty();vpngateEditingId='';form.dataset.originalSlot='';closeModal($('#vpngate-modal'));
     }catch(error){showVPNGateError(error.message);}finally{vpngateBusy=false;renderVPNGateModal();}
   }
@@ -702,7 +886,7 @@
     try{
       const response=await api('/api/mihomo/settings',{method:'PUT',body:JSON.stringify(draft)});
       dirty=false;root.classList.remove('mihomo-dirty');
-      if(app.state?.state){app.state.state.outbounds=clone(draft.outbounds);app.state.state.routingRules=clone(draft.routingRules);app.state.state.mihomoBasics=clone(draft.basics);app.state.state.settings.mode=draft.basics.mode;app.state.state.settings.logLevel=draft.basics.logLevel;}
+      if(app.state?.state){app.state.state.outbounds=clone(draft.outbounds);app.state.state.routingRules=clone(draft.routingRules);app.state.state.proxyProviders=clone(draft.proxyProviders);app.state.state.mihomoBasics=clone(draft.basics);app.state.state.settings.mode=draft.basics.mode;app.state.state.settings.logLevel=draft.basics.logLevel;}
       toast(response.message||muiT('mh.settingsSaved'));await refresh();
     }catch(error){toast(error.message,true);}finally{syncButtons();}
   }
@@ -710,6 +894,7 @@
   ensureModals();
   $$('.mihomo-tab',root).forEach(button=>button.onclick=()=>setTab(button.dataset.mihomoTab));
   $('#mihomo-add-outbound').onclick=()=>openOutboundModal();
+  $('#mihomo-add-provider').onclick=()=>openProviderModal();
   $('#mihomo-add-rule').onclick=()=>openRuleModal();
   $('#mihomo-warp').onclick=openWarpModal;
   $('#mihomo-vpngate').onclick=()=>openVPNGateModal();
@@ -726,6 +911,8 @@
     for(const field of $$('[data-basics-list]'))renderBasicsTags(field.dataset.basicsList);
     if($('#mihomo-outbound-modal')?.classList.contains('open'))$('#mihomo-outbound-title').textContent=muiT(editingOutbound?'mh.editOutbound':'mihomo.addOutbound');
     if($('#mihomo-rule-modal')?.classList.contains('open')){$('#mihomo-rule-title').textContent=muiT(editingRule?'mh.editRule':'mh.addRule');syncRuleForm();}
+    if($('#mihomo-group-modal')?.classList.contains('open'))renderGroupModal();
+    if($('#mihomo-provider-modal')?.classList.contains('open'))$('#mihomo-provider-title').textContent=muiT(editingProvider?'pp.edit':'pp.add');
     if($('#warp-modal')?.classList.contains('open'))renderWarpModal();
     if($('#vpngate-modal')?.classList.contains('open'))renderVPNGateModal();
   });

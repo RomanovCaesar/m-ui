@@ -613,6 +613,7 @@ type State struct {
 	Inbounds           []Inbound               `json:"inbounds"`
 	Outbounds          []MihomoOutbound        `json:"outbounds,omitempty"`
 	RoutingRules       []MihomoRoutingRule     `json:"routingRules"`
+	ProxyProviders     []MihomoProvider        `json:"proxyProviders,omitempty"`
 	MihomoBasics       *MihomoBasics           `json:"mihomoBasics,omitempty"`
 	OutboundTraffic    map[string]TrafficStats `json:"outboundTraffic,omitempty"`
 	WARP               *WarpAccount            `json:"warp,omitempty"`
@@ -1036,6 +1037,8 @@ func (a *App) panelRoutes(serveSubscriptions bool) http.Handler {
 	mux.HandleFunc("/api/mihomo/settings", a.auth(a.handleMihomoSettings))
 	mux.HandleFunc("/api/mihomo/outbound/parse", a.auth(a.handleMihomoOutboundYAML))
 	mux.HandleFunc("/api/mihomo/outbound/delay", a.auth(a.handleMihomoOutboundDelay))
+	mux.HandleFunc("/api/mihomo/providers", a.auth(a.handleMihomoProviders))
+	mux.HandleFunc("/api/mihomo/groups", a.auth(a.handleMihomoGroups))
 	mux.HandleFunc("/api/mihomo/warp", a.auth(a.handleWarp))
 	mux.HandleFunc("/api/mihomo/warp/", a.auth(a.handleWarp))
 	mux.HandleFunc("/api/mihomo/vpngate", a.auth(a.handleVPNGate))
@@ -2688,6 +2691,9 @@ func (m *CoreManager) renderConfig() ([]byte, error) {
 	if err := checkShadowsocksUsersCore(m.state.Inbounds, version); err != nil {
 		return nil, err
 	}
+	if err := checkProxyProvidersCore(m.state.ProxyProviders, version); err != nil {
+		return nil, err
+	}
 	return renderStateConfig(m.state)
 }
 
@@ -2708,6 +2714,11 @@ func renderStateConfig(state State) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	providers, err := normalizeMihomoProviders(state.ProxyProviders, outbounds)
+	if err != nil {
+		return nil, err
+	}
+	guardProviderGroups(proxyGroups)
 	config := map[string]any{
 		"allow-lan":                state.Settings.AllowLAN,
 		"bind-address":             "*",
@@ -2723,6 +2734,9 @@ func renderStateConfig(state State) ([]byte, error) {
 		"proxies":                  proxies,
 		"proxy-groups":             proxyGroups,
 		"rules":                    compiledRules,
+	}
+	if len(providers) > 0 {
+		config["proxy-providers"] = mihomoProviderConfig(providers, basics)
 	}
 	listeners := make([]map[string]any, 0, len(state.Inbounds))
 	rendered := make(map[string]bool, len(state.Inbounds))
@@ -4578,10 +4592,11 @@ func (m *CoreManager) startCore() error {
 	if _, err := os.Stat(corePath); err != nil {
 		return fmt.Errorf("找不到 Mihomo 核心: %s", corePath)
 	}
+	removeStaleProviderCaches(m.dataDir, m.state.ProxyProviders)
 	testCmd := exec.Command(corePath, "-d", m.dataDir, "-t", "-f", configPath)
 	testCmd.Dir = m.dataDir
 	if output, err := testCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("Mihomo 配置测试失败: %s", strings.TrimSpace(string(output)))
+		return fmt.Errorf("Mihomo 配置测试失败: %s", hideProviderLinks(strings.TrimSpace(string(output)), m.state.ProxyProviders))
 	}
 	cmd := exec.Command(corePath, "-d", m.dataDir, "-f", configPath)
 	cmd.Dir = m.dataDir
@@ -4618,6 +4633,7 @@ func (m *CoreManager) validateConfig() error {
 	}
 	m.mu.Lock()
 	corePath := strings.TrimSpace(m.state.Settings.CorePath)
+	providers := m.state.ProxyProviders
 	m.mu.Unlock()
 	if corePath == "" {
 		return fmt.Errorf("请先设置 Mihomo 核心路径")
@@ -4629,7 +4645,7 @@ func (m *CoreManager) validateConfig() error {
 	cmd.Dir = m.dataDir
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("Mihomo 配置测试失败: %s", strings.TrimSpace(string(output)))
+		return fmt.Errorf("Mihomo 配置测试失败: %s", hideProviderLinks(strings.TrimSpace(string(output)), providers))
 	}
 	return nil
 }
@@ -4735,6 +4751,7 @@ func (m *CoreManager) addLog(line string) {
 }
 
 func (m *CoreManager) addLogLocked(line string) {
+	line = hideProviderLinks(line, m.state.ProxyProviders)
 	basics := effectiveMihomoBasics(m.state)
 	if basics.MaskLogAddress {
 		line = maskLogAddresses(line)

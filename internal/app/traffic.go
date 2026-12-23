@@ -152,6 +152,10 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 			outboundTraffic = map[string]TrafficStats{}
 		}
 	}
+	providerNames := map[string]bool{}
+	for _, item := range m.state.ProxyProviders {
+		providerNames[item.Name] = true
+	}
 	globalUploadDelta := counterDelta(coreUpload, m.coreUploadSample)
 	globalDownloadDelta := counterDelta(coreDownload, m.coreDownloadSample)
 	m.coreUploadSample, m.coreDownloadSample = coreUpload, coreDownload
@@ -195,10 +199,13 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 				down = 0
 			}
 			chains, _ := connection["chains"].([]any)
+			// Nodes of a provider come and go with its subscription; counting
+			// them by name would grow the saved state without end.
+			fromProvider, _ := connection["providerChains"].([]any)
 			seen := map[string]bool{}
-			for _, value := range chains {
+			for index, value := range chains {
 				name := stringValue(value)
-				if name == "" || seen[name] {
+				if name == "" || seen[name] || index < len(fromProvider) && providerNames[stringValue(fromProvider[index])] {
 					continue
 				}
 				seen[name] = true

@@ -127,6 +127,7 @@ type MihomoOutbound struct {
 
 	// Proxy group fields.
 	Proxies         []string `json:"proxies,omitempty"`
+	Use             []string `json:"use,omitempty"` // names of proxy providers
 	TestURL         string   `json:"testUrl,omitempty"`
 	Interval        int      `json:"interval,omitempty"`
 	Timeout         int      `json:"timeout,omitempty"`
@@ -148,6 +149,8 @@ type mihomoSettingsPayload struct {
 	Basics       *MihomoBasics       `json:"basics,omitempty"`
 	Outbounds    []MihomoOutbound    `json:"outbounds"`
 	RoutingRules []MihomoRoutingRule `json:"routingRules"`
+	// A nil list leaves the saved providers alone.
+	ProxyProviders *[]MihomoProvider `json:"proxyProviders,omitempty"`
 }
 
 func defaultMihomoRoutingRules() []MihomoRoutingRule {
@@ -159,10 +162,12 @@ func (a *App) handleMihomoSettings(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		a.manager.mu.Lock()
 		basics := effectiveMihomoBasics(a.manager.state)
+		providers := append([]MihomoProvider{}, a.manager.state.ProxyProviders...)
 		payload := mihomoSettingsPayload{
-			Basics:       &basics,
-			Outbounds:    append([]MihomoOutbound(nil), a.manager.state.Outbounds...),
-			RoutingRules: append([]MihomoRoutingRule(nil), a.manager.state.RoutingRules...),
+			Basics:         &basics,
+			Outbounds:      append([]MihomoOutbound(nil), a.manager.state.Outbounds...),
+			RoutingRules:   append([]MihomoRoutingRule(nil), a.manager.state.RoutingRules...),
+			ProxyProviders: &providers,
 		}
 		a.manager.mu.Unlock()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: payload})
@@ -199,6 +204,11 @@ func (m *CoreManager) updateMihomoSettings(input mihomoSettingsPayload) error {
 	if err != nil {
 		return err
 	}
+	if input.ProxyProviders != nil && len(*input.ProxyProviders) > 0 {
+		if err = checkProxyProvidersCore(*input.ProxyProviders, m.coreVersion()); err != nil {
+			return err
+		}
+	}
 	if err = m.applyMihomoSettings(input, outbounds, rules); err != nil {
 		return err
 	}
@@ -221,8 +231,16 @@ func (m *CoreManager) applyMihomoSettings(input mihomoSettingsPayload, outbounds
 	if _, _, _, err = compileMihomoBasics(basics, outbounds, rules); err != nil {
 		return err
 	}
+	providers := m.state.ProxyProviders
+	if input.ProxyProviders != nil {
+		providers = *input.ProxyProviders
+	}
+	if providers, err = normalizeMihomoProviders(providers, outbounds); err != nil {
+		return err
+	}
 	previous := m.state
 	m.state.Outbounds, m.state.RoutingRules, m.state.MihomoBasics = outbounds, rules, &basics
+	m.state.ProxyProviders = providers
 	m.state.Settings.Mode, m.state.Settings.LogLevel = basics.Mode, basics.LogLevel
 	err = m.saveLocked()
 	if err != nil {
@@ -655,7 +673,8 @@ func normalizeMihomoGroup(item *MihomoOutbound) error {
 		}
 	}
 	item.Proxies = members
-	if len(item.Proxies) == 0 {
+	item.Use = normalizeOutboundStringList(item.Use)
+	if len(item.Proxies) == 0 && len(item.Use) == 0 && !usesEveryProvider(item.Native) {
 		return fmt.Errorf("至少需要一个代理或策略组成员")
 	}
 	if containsString(item.Proxies, item.Name) {
@@ -1173,7 +1192,13 @@ func mihomoProxyGroupConfig(item MihomoOutbound) map[string]any {
 	if item.Native != nil {
 		return item.Native
 	}
-	result := map[string]any{"name": item.Name, "type": item.Type, "proxies": append([]string(nil), item.Proxies...)}
+	result := map[string]any{"name": item.Name, "type": item.Type}
+	if len(item.Proxies) > 0 || len(item.Use) == 0 {
+		result["proxies"] = append([]string(nil), item.Proxies...)
+	}
+	if len(item.Use) > 0 {
+		result["use"] = append([]string(nil), item.Use...)
+	}
 	if item.DisableUDP {
 		result["disable-udp"] = true
 	}

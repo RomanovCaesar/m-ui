@@ -190,7 +190,7 @@ func yamlKey(key string) string {
 var yamlKeyOrder = func() map[string]int {
 	ordered := []string{
 		// Top-level Mihomo configuration.
-		"allow-lan", "bind-address", "mode", "log-level", "ipv6", "tcp-concurrent", "unified-delay", "external-controller", "secret", "external-controller-cors", "profile", "listeners", "proxies", "proxy-groups", "rules",
+		"allow-lan", "bind-address", "mode", "log-level", "ipv6", "tcp-concurrent", "unified-delay", "external-controller", "secret", "external-controller-cors", "profile", "listeners", "proxies", "proxy-providers", "proxy-groups", "rules",
 		// Listener identity and authentication.
 		"name", "type", "listen", "port", "transport", "users", "username", "uuid", "password", "psk", "key", "flow", "alterId", "cipher", "udp", "decryption",
 		// Listener transport and routing.
@@ -272,7 +272,7 @@ var proxyYAMLOrder = func() map[string]int {
 
 var proxyGroupYAMLOrder = func() map[string]int {
 	ordered := []string{
-		"name", "type", "proxies", "default-selected", "url", "interval", "lazy", "timeout", "tolerance", "strategy", "disable-udp",
+		"name", "type", "proxies", "use", "default-selected", "url", "interval", "lazy", "timeout", "tolerance", "strategy", "disable-udp",
 	}
 	result := make(map[string]int, len(ordered))
 	for index, key := range ordered {
@@ -335,11 +335,12 @@ func orderedYAMLKeys(mapping map[string]any) []string {
 			localOrder = map[string]int{"dest": 0, "server-names": 1, "private-key": 2, "short-id": 3, "max-time-difference": 4, "limit-fallback-upload": 5, "limit-fallback-download": 6, "proxy": 7}
 		}
 	}
+	_, usesProviders := mapping["use"]
 	if _, listener := mapping["name"]; listener {
 		if _, hasType := mapping["type"]; hasType {
 			if _, isProxy := mapping["server"]; isProxy {
 				localOrder = proxyYAMLOrder
-			} else if _, isProxyGroup := mapping["proxies"]; isProxyGroup {
+			} else if _, isProxyGroup := mapping["proxies"]; isProxyGroup || usesProviders {
 				localOrder = proxyGroupYAMLOrder
 			} else {
 				localOrder = listenerYAMLOrder

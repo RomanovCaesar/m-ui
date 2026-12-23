@@ -327,6 +327,9 @@ func (a *App) importBackup(source multipart.File, replaceIdentity bool) (restore
 		return outcome, fmt.Errorf("备份中的 Mihomo Routing Rules 无效: %w", err)
 	}
 	restored.Outbounds, restored.RoutingRules = outbounds, routingRules
+	if restored.ProxyProviders, err = normalizeMihomoProviders(restored.ProxyProviders, outbounds); err != nil {
+		return outcome, fmt.Errorf("备份中的订阅源无效: %w", err)
+	}
 	basics, err := normalizeMihomoBasics(effectiveMihomoBasics(restored))
 	if err != nil {
 		return outcome, fmt.Errorf("备份中的 Mihomo Basics 无效: %w", err)

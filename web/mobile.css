@@ -143,6 +143,8 @@ html body .inbound-popover { max-height: calc(100dvh - 24px); overflow-y: auto; 
     max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere;
   }
   html body .m-cards > tbody > tr > td:nth-child(5):has(.vpngate-row-status) { flex-wrap: wrap; }
+  html body .m-cards .group-status { margin-inline-start: auto; }
+  html body .m-cards .group-status .vpngate-row-detail { text-align: end; }
 }
 @media (min-width: 560px) and (max-width: 1024px) {
   html body .inbounds-table > tbody > tr:not(.client-detail-row) > td:nth-child(3) { grid-column: 10 / 12; }

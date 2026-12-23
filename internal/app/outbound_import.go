@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -328,6 +329,12 @@ func nativeOutbound(mapping map[string]any) (MihomoOutbound, error) {
 			}
 		}
 	}
+	if value, exists := native["use"]; exists {
+		list, ok := value.([]any)
+		if !ok || slices.ContainsFunc(list, func(name any) bool { text, ok := name.(string); return !ok || strings.TrimSpace(text) == "" }) {
+			return MihomoOutbound{}, fmt.Errorf("策略组 use 必须是订阅源名称数组")
+		}
+	}
 	item, err := mihomoOutboundFromYAMLMap(native, isMihomoGroupType(outboundStringValue(native["type"])))
 	item.Native = native
 	return item, err
@@ -493,6 +500,7 @@ func mihomoOutboundFromYAMLMap(mapping map[string]any, group bool) (MihomoOutbou
 	item.CongestionController = outboundStringValue(mapping["congestion-controller"])
 	item.UDPRelayMode = outboundStringValue(mapping["udp-relay-mode"])
 	item.Proxies = stringList(mapping["proxies"])
+	item.Use = stringList(mapping["use"])
 	item.TestURL = outboundStringValue(mapping["url"])
 	item.Interval = intValue(mapping["interval"])
 	item.Timeout = intValue(mapping["timeout"])

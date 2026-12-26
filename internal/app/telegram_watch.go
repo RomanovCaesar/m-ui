@@ -91,28 +91,44 @@ func clientRenews(client Client) bool {
 	return (client.RenewDays > 0 || client.RenewDay > 0 || client.RenewWeekday > 0) && (client.RenewMax <= 0 || client.RenewCount < client.RenewMax)
 }
 
-// clientExpiring and clientLow use the reminder thresholds of the settings.
-func clientExpiring(client Client, settings Settings, now time.Time) bool {
+// limitExpiring and limitLow use the reminder thresholds of the settings.
+func limitExpiring(expiry int64, settings Settings, now time.Time) bool {
 	days := settings.ExpireDiff
 	if days <= 0 {
 		days = telegramExpiringDays
 	}
-	left := client.ExpiryTime - now.UnixMilli()
-	return client.Enabled && client.ExpiryTime > 0 && left > 0 && left < int64(days)*86400000 && !clientRenews(client)
+	left := expiry - now.UnixMilli()
+	return expiry > 0 && left > 0 && left < int64(days)*86400000
 }
 
-func clientLeft(client Client) uint64 {
-	used := client.Traffic.Up + client.Traffic.Down
-	return client.Total - min(used, client.Total)
+func trafficLeft(total uint64, traffic TrafficStats) uint64 {
+	return total - min(traffic.Up+traffic.Down, total)
+}
+
+func limitLow(total uint64, traffic TrafficStats, settings Settings) bool {
+	threshold := total / 10
+	// A small quota would be below the reminder from the start.
+	if reminder := uint64(max(settings.TrafficDiff, 0)) << 30; reminder > 0 && reminder <= total/2 {
+		threshold = reminder
+	}
+	left := trafficLeft(total, traffic)
+	return left > 0 && left < threshold
+}
+
+func clientExpiring(client Client, settings Settings, now time.Time) bool {
+	return client.Enabled && !clientRenews(client) && limitExpiring(client.ExpiryTime, settings, now)
 }
 
 func clientLow(client Client, settings Settings) bool {
-	threshold := client.Total / 10
-	// A small quota would be below the reminder from the start.
-	if reminder := uint64(max(settings.TrafficDiff, 0)) << 30; reminder > 0 && reminder <= client.Total/2 {
-		threshold = reminder
-	}
-	return client.Enabled && client.Total > 0 && clientLeft(client) > 0 && clientLeft(client) < threshold
+	return client.Enabled && limitLow(client.Total, client.Traffic, settings)
+}
+
+func inboundExpiring(inbound Inbound, settings Settings, now time.Time) bool {
+	return inbound.Enabled && limitExpiring(inbound.ExpiryTime, settings, now)
+}
+
+func inboundLow(inbound Inbound, settings Settings) bool {
+	return inbound.Enabled && limitLow(inbound.Total, inbound.Traffic, settings)
 }
 
 // scan looks for new conditions. It runs every 30 seconds.
@@ -158,7 +174,17 @@ func (n *telegramNotifier) scan(ctx context.Context, now time.Time) {
 	}
 	abnormal := uint64(max(telegram.AbnormalGB, 1)) << 30
 	for _, inbound := range inbounds {
-		report("end:"+inbound.ID, inboundLimitReached(inbound, now.UnixMilli()), news("disabled", "inboundEnded", "client", inbound.Name))
+		inboundEnded := "inboundUsedUp"
+		if inbound.ExpiryTime > 0 && inbound.ExpiryTime <= now.UnixMilli() {
+			inboundEnded = "inboundExpired"
+		}
+		report("end:"+inbound.ID, inboundLimitReached(inbound, now.UnixMilli()), news("disabled", inboundEnded, "inbound", inbound.Name))
+		report("exp:"+inbound.ID, inboundExpiring(inbound, settings, now), func() {
+			m.notify("expiring", "inboundExpiring", "inbound", inbound.Name, "time", moment(time.UnixMilli(inbound.ExpiryTime)))
+		})
+		report("low:"+inbound.ID, inboundLow(inbound, settings), func() {
+			m.notify("traffic", "inboundLow", "inbound", inbound.Name, "left", humanBytes(trafficLeft(inbound.Total, inbound.Traffic)), "total", humanBytes(inbound.Total))
+		})
 		for _, client := range inbound.Clients {
 			key, name := inbound.ID+":"+client.ID, inbound.Name+"/"+client.Name
 			ended := "usedUp"
@@ -170,7 +196,7 @@ func (n *telegramNotifier) scan(ctx context.Context, now time.Time) {
 				m.notify("expiring", "expiring", "client", name, "time", moment(time.UnixMilli(client.ExpiryTime)))
 			})
 			report("low:"+key, clientLow(client, settings), func() {
-				m.notify("traffic", "low", "client", name, "left", humanBytes(clientLeft(client)), "total", humanBytes(client.Total))
+				m.notify("traffic", "low", "client", name, "left", humanBytes(trafficLeft(client.Total, client.Traffic)), "total", humanBytes(client.Total))
 			})
 			total := client.Traffic.AllTimeUp + client.Traffic.AllTimeDown
 			points := slices.DeleteFunc(watch.samples[key], func(point trafficPoint) bool { return now.Sub(point.at) > time.Hour || point.total > total })
@@ -310,6 +336,11 @@ func (n *telegramNotifier) daily(ctx context.Context, telegram *TelegramSettings
 	m.mu.Unlock()
 	names, soon, ended := map[string]string{}, 0, 0
 	for _, inbound := range inbounds {
+		if inboundLimitReached(inbound, now.UnixMilli()) {
+			ended++
+		} else if inboundExpiring(inbound, settings, now) || inboundLow(inbound, settings) {
+			soon++
+		}
 		for _, client := range inbound.Clients {
 			key := inbound.ID + ":" + client.ID
 			names[key], current[key] = inbound.Name+"/"+client.Name, client.Traffic

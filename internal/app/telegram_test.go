@@ -228,6 +228,48 @@ func TestTelegramWatchesClients(t *testing.T) {
 	}
 }
 
+// An inbound has limits of its own: they are announced ahead, the reason for
+// the cut-off is named, and the daily summary counts them.
+func TestTelegramWatchesInboundLimits(t *testing.T) {
+	fake := newFakeTelegram(t)
+	a := telegramTestApp(t, func(view *telegramView) { view.DailyHour = 9 })
+	m, ctx := a.manager, context.Background()
+	m.state.Settings.TrafficDiff = 6
+	day := time.Date(2030, 1, 1, 8, 0, 0, 0, time.UTC)
+	gigabyte := uint64(1) << 30
+	m.state.Inbounds = []Inbound{
+		{ID: "a", Name: "dated", Enabled: true, ExpiryTime: day.Add(30 * time.Minute).UnixMilli()},
+		{ID: "b", Name: "metered", Enabled: true, Total: 100 * gigabyte},
+		{ID: "c", Name: "off", ExpiryTime: day.Add(30 * time.Minute).UnixMilli()},
+		{ID: "d", Name: "later", Enabled: true, ExpiryTime: day.Add(48 * time.Hour).UnixMilli()},
+	}
+	step := func(after time.Duration) string {
+		m.notifier.scan(ctx, day.Add(after))
+		m.notifier.flush(ctx, day.Add(after))
+		return strings.Join(fake.take(), "\n")
+	}
+	expect := func(got string, wanted ...string) {
+		t.Helper()
+		for _, text := range wanted {
+			if !strings.Contains(got, text) {
+				t.Fatalf("%q is missing in %q", text, got)
+			}
+		}
+		if strings.Contains(got, "Inbound off") || strings.Count(got, "Inbound ") != len(wanted) {
+			t.Fatalf("unexpected notices: %q", got)
+		}
+	}
+	expect(step(0), "Inbound dated expires on 2030-01-01 08:30", "Inbound later expires on")
+	m.state.Inbounds[1].Traffic.Up = 95 * gigabyte
+	expect(step(10*time.Minute), "Inbound metered is almost out of traffic: 5.00 GB of 100.00 GB left")
+	expect(step(40*time.Minute), "Inbound dated expired and was cut off")
+	m.state.Inbounds[1].Traffic.Up = 100 * gigabyte
+	expect(step(50*time.Minute), "Inbound metered used up its traffic and was cut off")
+	if summary := step(time.Hour); !strings.Contains(summary, "About to run out: 1; cut off: 2") {
+		t.Fatalf("summary: %q", summary)
+	}
+}
+
 func TestTelegramDailySummary(t *testing.T) {
 	fake := newFakeTelegram(t)
 	a := telegramTestApp(t, func(view *telegramView) { view.DailyHour = 9 })

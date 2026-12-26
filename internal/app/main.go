@@ -4593,13 +4593,11 @@ func (m *CoreManager) startCore() error {
 		return fmt.Errorf("找不到 Mihomo 核心: %s", corePath)
 	}
 	removeStaleProviderCaches(m.dataDir, m.state.ProxyProviders)
-	testCmd := exec.Command(corePath, "-d", m.dataDir, "-t", "-f", configPath)
-	testCmd.Dir = m.dataDir
+	testCmd := coreCommand(corePath, m.dataDir, config, "-t", "-f", configPath)
 	if output, err := testCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("Mihomo 配置测试失败: %s", hideProviderLinks(strings.TrimSpace(string(output)), m.state.ProxyProviders))
 	}
-	cmd := exec.Command(corePath, "-d", m.dataDir, "-f", configPath)
-	cmd.Dir = m.dataDir
+	cmd := coreCommand(corePath, m.dataDir, config, "-f", configPath)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -4641,8 +4639,12 @@ func (m *CoreManager) validateConfig() error {
 	if _, err := os.Stat(corePath); err != nil {
 		return fmt.Errorf("找不到 Mihomo 核心: %s", corePath)
 	}
-	cmd := exec.Command(corePath, "-d", m.dataDir, "-t", "-f", filepath.Join(m.dataDir, "config.yaml"))
-	cmd.Dir = m.dataDir
+	configPath := filepath.Join(m.dataDir, "config.yaml")
+	config, err := os.ReadFile(configPath)
+	if err != nil {
+		return err
+	}
+	cmd := coreCommand(corePath, m.dataDir, config, "-t", "-f", configPath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("Mihomo 配置测试失败: %s", hideProviderLinks(strings.TrimSpace(string(output)), providers))

@@ -174,6 +174,7 @@ type Inbound struct {
 	Hysteria2Realm       Hysteria2RealmSettings `json:"hysteria2Realm"`
 	ShadowQuic           ShadowQuicSettings     `json:"shadowQuic"`
 	TrustTunnel          TrustTunnelSettings    `json:"trustTunnel"`
+	Naive                TrustTunnelSettings    `json:"naive"`
 	Snell                SnellSettings          `json:"snell"`
 	SimpleObfs           SimpleObfsSettings     `json:"simpleObfs"`
 	KcpTun               KcpTunSettings         `json:"kcpTun"`
@@ -414,12 +415,22 @@ type MieruSettings struct {
 }
 
 // Sudoku listeners authenticate with a single shared Key (see singleSecretType).
-// Padding is a tri-state in Mihomo (*int, defaults 10/30), so PaddingEnabled
+// Padding is a tri-state in Mihomo up to v1.19.35 (*int, defaults 10/30; since
+// v1.19.36 a single padding-rate, default none), so PaddingEnabled
 // gates whether m-ui writes the pair at all — otherwise a deliberate 0 could not
 // be told apart from "unset". CustomTables holds one or more 8-symbol layouts;
 // a single entry is written as `custom-table`, several as `custom-tables`,
 // because a non-empty `custom-tables` makes the kernel ignore `custom-table`.
+//
+// Version 2 is a different protocol with its own keys and several users, see
+// sudoku_v2.go. It reads ServerKey, UDPMode, HTTPMask, Fallback and PaddingMax;
+// TableType then only affects the subscription nodes.
 type SudokuSettings struct {
+	Version            int      `json:"version,omitempty"`
+	ServerKey          string   `json:"serverKey,omitempty"`
+	ServerPublicKey    string   `json:"serverPublicKey,omitempty"`
+	UDPMode            string   `json:"udpMode,omitempty"`
+	HTTPMask           bool     `json:"httpMask,omitempty"`
 	AEADMethod         string   `json:"aeadMethod"`
 	TableType          string   `json:"tableType"`
 	PaddingEnabled     bool     `json:"paddingEnabled"`
@@ -2264,7 +2275,14 @@ func (m *CoreManager) saveInbound(input Inbound) error {
 	if input.TrafficReset == "" {
 		input.TrafficReset = "never"
 	}
+	if input.Type == "sudoku" && !sudokuV2(input) && len(input.Clients) > 1 {
+		// A v2 inbound switched back to v1: ask, instead of dropping clients.
+		return fmt.Errorf("Sudoku 仅支持一个客户端")
+	}
 	normalizeSingleSecretInbound(&input)
+	if err := normalizeSudokuInbound(&input); err != nil {
+		return err
+	}
 	if err := normalizeShadowsocksInbound(&input); err != nil {
 		return err
 	}
@@ -2285,7 +2303,7 @@ func (m *CoreManager) saveInbound(input Inbound) error {
 	if err := validateInbound(input); err != nil {
 		return err
 	}
-	if err := checkShadowsocksUsersCore([]Inbound{input}, m.coreVersion()); err != nil {
+	if err := checkCoreFeatures([]Inbound{input}, nil, m.coreVersion()); err != nil {
 		return err
 	}
 	if input.ID == "" {
@@ -2468,6 +2486,11 @@ func validateInbound(inbound Inbound) error {
 	}
 	if inbound.Type == "trusttunnel" {
 		if err := validateTrustTunnel(inbound); err != nil {
+			return err
+		}
+	}
+	if inbound.Type == "naive" {
+		if err := validateNaive(inbound); err != nil {
 			return err
 		}
 	}
@@ -2688,7 +2711,7 @@ func (m *CoreManager) renderConfig() ([]byte, error) {
 	version := m.coreVersion()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := checkShadowsocksUsersCore(m.state.Inbounds, version); err != nil {
+	if err := checkCoreFeatures(m.state.Inbounds, m.state.Outbounds, version); err != nil {
 		return nil, err
 	}
 	if err := checkProxyProvidersCore(m.state.ProxyProviders, version); err != nil {
@@ -2802,7 +2825,7 @@ func appendManagedMetadata(config []byte, inbounds []Inbound) []byte {
 // otherwise. shadowquic is deliberately absent: JLS authenticates its handshake
 // and the listener self-signs a throwaway key pair, so it declares no TLS keys.
 func inboundLoadsCertificate(i Inbound) bool {
-	return i.TLS || containsString([]string{"hysteria2", "hysteria2-realm", "tuic", "trusttunnel"}, i.Type)
+	return i.TLS || containsString([]string{"hysteria2", "hysteria2-realm", "tuic", "trusttunnel", "naive"}, i.Type)
 }
 
 func inboundConfig(i Inbound) (map[string]any, error) {
@@ -2904,11 +2927,9 @@ func managedInboundConfig(i Inbound) (map[string]any, error) {
 		result["psk"] = psk
 		result["version"] = snellVersion(i)
 		if mode := strings.ToLower(strings.TrimSpace(i.Snell.ObfsMode)); mode != "" {
-			obfs := map[string]any{"mode": mode}
-			if host := strings.TrimSpace(i.Snell.ObfsHost); host != "" {
-				obfs["host"] = host
-			}
-			result["obfs-opts"] = obfs
+			// The listener ignores host, but Mihomo rejects the whole
+			// configuration when the key is missing.
+			result["obfs-opts"] = map[string]any{"mode": mode, "host": strings.TrimSpace(i.Snell.ObfsHost)}
 		}
 	case "vmess":
 		users := make([]map[string]any, 0, len(clients))
@@ -2962,6 +2983,12 @@ func managedInboundConfig(i Inbound) (map[string]any, error) {
 			result["user-hint-is-mandatory"] = true
 		}
 	case "sudoku":
+		if sudokuV2(i) {
+			if err := applySudokuV2Config(result, i.Sudoku, clients); err != nil {
+				return nil, err
+			}
+			break
+		}
 		if len(i.Clients) > 1 {
 			return nil, fmt.Errorf("Sudoku 仅支持一个客户端")
 		}
@@ -2974,6 +3001,9 @@ func managedInboundConfig(i Inbound) (map[string]any, error) {
 	case "trusttunnel":
 		result["users"] = clientUserList(clients, valueOr(i.Username, "m-ui"), i.Password)
 		applyTrustTunnelConfig(result, i.TrustTunnel)
+	case "naive":
+		result["users"] = clientUserList(clients, valueOr(i.Username, "m-ui"), i.Password)
+		applyTrustTunnelConfig(result, i.Naive)
 	}
 	if inboundLoadsCertificate(i) && i.Certificate != "" && i.PrivateKey != "" {
 		result["certificate"] = i.Certificate
@@ -3014,7 +3044,14 @@ func managedInboundConfig(i Inbound) (map[string]any, error) {
 		result["mux-option"] = map[string]any{"padding": i.Mux.Padding, "brutal": map[string]any{"enabled": i.Mux.BrutalEnabled, "up": i.Mux.Up, "down": i.Mux.Down}}
 	}
 	if i.ShadowTLS.Enabled {
-		result["shadow-tls"] = map[string]any{"enable": true, "version": i.ShadowTLS.Version, "password": i.ShadowTLS.Password, "handshake": map[string]any{"dest": i.ShadowTLS.Dest}}
+		shadow := map[string]any{"enable": true, "version": i.ShadowTLS.Version, "handshake": map[string]any{"dest": i.ShadowTLS.Dest}}
+		if i.ShadowTLS.Version == 3 {
+			// v3 only reads users: with a bare password the listener does not start.
+			shadow["users"] = []map[string]any{{"name": "m-ui", "password": i.ShadowTLS.Password}}
+		} else {
+			shadow["password"] = i.ShadowTLS.Password
+		}
+		result["shadow-tls"] = shadow
 	}
 	if i.RestTLS.Enabled {
 		result["res-tls"] = map[string]any{"enable": true, "dest": i.RestTLS.Dest, "password": i.RestTLS.Password, "restls-script": i.RestTLS.Script, "min-record-len": i.RestTLS.MinRecordLen, "rate-limit": i.RestTLS.RateLimit, "proxy": i.RestTLS.Proxy}
@@ -3677,8 +3714,12 @@ func applySudokuConfig(result map[string]any, settings SudokuSettings) {
 	result["aead-method"] = valueOr(strings.ToLower(strings.TrimSpace(settings.AEADMethod)), "chacha20-poly1305")
 	result["table-type"] = valueOr(strings.ToLower(strings.TrimSpace(settings.TableType)), "prefer_entropy")
 	if settings.PaddingEnabled {
+		// Mihomo v1.19.36 replaced the pair with padding-rate, the upper bound
+		// as a fraction, and ignores the old keys without a word. Older cores
+		// ignore the new one, so writing both suits every version.
 		result["padding-min"] = settings.PaddingMin
 		result["padding-max"] = settings.PaddingMax
+		result["padding-rate"] = sudokuPaddingRate(settings)
 	}
 	if settings.HandshakeTimeout > 0 {
 		result["handshake-timeout"] = settings.HandshakeTimeout
@@ -3971,6 +4012,12 @@ var (
 // normally and then breaks every single client instead of failing loudly.
 func validateSudoku(inbound Inbound) error {
 	settings := inbound.Sudoku
+	if settings.Version != 0 && settings.Version != 1 && settings.Version != 2 {
+		return fmt.Errorf("Sudoku 版本只能是 1 或 2: %d", settings.Version)
+	}
+	if sudokuV2(inbound) {
+		return validateSudokuV2(inbound)
+	}
 	if len(inbound.Clients) != 1 {
 		return fmt.Errorf("Sudoku 仅支持一个客户端")
 	}
@@ -4008,16 +4055,7 @@ func validateSudoku(inbound Inbound) error {
 			return err
 		}
 	}
-	if fallback := strings.TrimSpace(settings.Fallback); fallback != "" {
-		host, port, err := net.SplitHostPort(fallback)
-		if err != nil || host == "" || port == "" {
-			return fmt.Errorf("Sudoku Fallback 必须写成 host:port，例如 127.0.0.1:8080: %s", settings.Fallback)
-		}
-		if _, err := strconv.Atoi(port); err != nil {
-			return fmt.Errorf("Sudoku Fallback 的端口必须是数字: %s", settings.Fallback)
-		}
-	}
-	return nil
+	return validateSudokuFallback(settings.Fallback)
 }
 
 // validateSudokuPathRoot follows ProtocolConfig.Validate: the value is trimmed
@@ -4432,7 +4470,8 @@ func (m *CoreManager) migrateStateLocked() bool {
 			inbound.Clients = []Client{{ID: clientID, Name: valueOr(inbound.Username, "default"), Username: inbound.Username, Password: inbound.Password, UUID: inbound.UUID, Enabled: true, CreatedAt: inbound.CreatedAt}}
 			changed = true
 		}
-		if singleSecretType(inbound.Type) {
+		_ = normalizeSudokuInbound(inbound)
+		if singleSecretInbound(*inbound) {
 			before := len(inbound.Clients)
 			hadLegacyFields := inbound.Password != "" || inbound.Username != "" || inbound.UUID != ""
 			normalizeSingleSecretInbound(inbound)
@@ -4506,7 +4545,7 @@ func singleSecretLabel(inboundType string) string {
 // that secret in the sole managed client so the UI's client model remains useful
 // without emitting unsupported listener configuration.
 func normalizeSingleSecretInbound(inbound *Inbound) {
-	if inbound == nil || !singleSecretType(inbound.Type) {
+	if inbound == nil || !singleSecretInbound(*inbound) {
 		return
 	}
 	if len(inbound.Clients) == 0 && strings.TrimSpace(inbound.Password) != "" {

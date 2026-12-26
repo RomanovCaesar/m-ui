@@ -250,7 +250,7 @@ func buildSubTemplateModel(root *yaml.Node) (subTemplateModel, error) {
 var mihomoAdapterTypes = map[string]string{
 	"ss": "shadowsocks", "ssr": "shadowsocksr", "vmess": "vmess", "vless": "vless", "trojan": "trojan",
 	"hysteria": "hysteria", "hysteria2": "hysteria2", "tuic": "tuic", "anytls": "anytls", "socks5": "socks5",
-	"http": "http", "wireguard": "wireguard", "ssh": "ssh", "snell": "snell", "mieru": "mieru",
+	"http": "http", "wireguard": "wireguard", "ssh": "ssh", "snell": "snell", "mieru": "mieru", "sudoku": "sudoku", "naive": "naive",
 }
 
 // compileGroupFilter compiles a Mihomo filter (several regexes joined by a

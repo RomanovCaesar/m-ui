@@ -22,8 +22,8 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
 
 FROM debian:bookworm-slim AS mihomo-download
 
-ARG MIHOMO_VERSION=1.19.34
-ARG MIHOMO_SHA256=2763f5b414527f7baf6dc57e3f82f3ab561eedf34bfd7c2f2cde1f7e592efe06
+ARG MIHOMO_VERSION=1.19.36
+ARG MIHOMO_SHA256=fd5dffb1d8b3a9428fc63b42dc31c7620165cb46a76e0fe313eb1d41ef4d0f69
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gzip \

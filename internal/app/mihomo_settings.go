@@ -15,7 +15,7 @@ import (
 const defaultMihomoTestURL = "https://www.gstatic.com/generate_204"
 
 var (
-	mihomoProxyTypes = []string{"direct", "ss", "snell", "socks5", "http", "vmess", "vless", "trojan", "hysteria2", "tuic", "wireguard", "openvpn"}
+	mihomoProxyTypes = []string{"direct", "ss", "snell", "socks5", "http", "vmess", "vless", "trojan", "hysteria2", "tuic", "wireguard", "openvpn", "naive"}
 	mihomoGroupTypes = []string{"select", "url-test", "fallback", "load-balance"}
 	mihomoRuleTypes  = []string{
 		"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-WILDCARD", "DOMAIN-REGEX", "GEOSITE",
@@ -125,6 +125,9 @@ type MihomoOutbound struct {
 	CongestionController string `json:"congestionController,omitempty"`
 	UDPRelayMode         string `json:"udpRelayMode,omitempty"`
 
+	// NaiveProtocol is https (default), quic or http.
+	NaiveProtocol string `json:"naiveProtocol,omitempty"`
+
 	// Proxy group fields.
 	Proxies         []string `json:"proxies,omitempty"`
 	Use             []string `json:"use,omitempty"` // names of proxy providers
@@ -208,6 +211,9 @@ func (m *CoreManager) updateMihomoSettings(input mihomoSettingsPayload) error {
 		if err = checkProxyProvidersCore(*input.ProxyProviders, m.coreVersion()); err != nil {
 			return err
 		}
+	}
+	if err = checkCoreFeatures(nil, outbounds, m.coreVersion()); err != nil {
+		return err
 	}
 	if err = m.applyMihomoSettings(input, outbounds, rules); err != nil {
 		return err
@@ -293,6 +299,7 @@ func normalizeMihomoOutbounds(input []MihomoOutbound) ([]MihomoOutbound, error) 
 		item.SnellPSK = strings.TrimSpace(item.SnellPSK)
 		item.SnellObfsMode = strings.ToLower(strings.TrimSpace(item.SnellObfsMode))
 		item.SnellObfsHost = strings.TrimSpace(item.SnellObfsHost)
+		item.NaiveProtocol = strings.ToLower(strings.TrimSpace(item.NaiveProtocol))
 		item.IPVersion = strings.ToLower(strings.TrimSpace(item.IPVersion))
 		item.DialerProxy = strings.TrimSpace(item.DialerProxy)
 		item.InterfaceName = strings.TrimSpace(item.InterfaceName)
@@ -472,6 +479,10 @@ func validateMihomoProxy(item MihomoOutbound) error {
 	case "tuic":
 		if item.Token == "" && (item.UUID == "" || item.Password == "") {
 			return fmt.Errorf("TUIC 需要 Token，或同时填写 UUID 和 Password")
+		}
+	case "naive":
+		if !containsString([]string{"", "https", "quic", "http"}, item.NaiveProtocol) {
+			return fmt.Errorf("Naive Protocol 只能是 https、quic 或 http")
 		}
 	case "wireguard":
 		if err := validateWireGuardOutbound(item); err != nil {
@@ -1040,6 +1051,18 @@ func mihomoProxyConfig(item MihomoOutbound) map[string]any {
 		}
 		if item.SnellObfsMode != "" {
 			result["obfs-opts"] = map[string]any{"mode": item.SnellObfsMode, "host": valueOr(item.SnellObfsHost, "bing.com")}
+		}
+	case "naive":
+		writeAuth()
+		if item.NaiveProtocol != "" {
+			result["protocol"] = item.NaiveProtocol
+		}
+		if item.SNI != "" {
+			result["sni"] = item.SNI
+		}
+		if item.UDP {
+			// Naive has no UDP of its own: both keys are needed.
+			result["udp"], result["udp-over-tcp"] = true, true
 		}
 	case "socks5", "http":
 		writeAuth()

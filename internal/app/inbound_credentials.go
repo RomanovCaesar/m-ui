@@ -18,7 +18,7 @@ func inboundCredentialKeys(inboundType string) []string {
 	case "snell":
 		return []string{"psk"}
 	case "sudoku":
-		return []string{"key"}
+		return []string{"key", "users"}
 	}
 	return []string{"users"}
 }
@@ -33,7 +33,7 @@ func applyInboundCredentials(native map[string]any, inbound Inbound) error {
 		return nil
 	}
 	credentials := Inbound{Type: inbound.Type, Name: inbound.Name, Port: inbound.Port, Cipher: inbound.Cipher, Clients: inbound.Clients,
-		Username: inbound.Username, Password: inbound.Password, UUID: inbound.UUID,
+		Username: inbound.Username, Password: inbound.Password, UUID: inbound.UUID, Sudoku: inbound.Sudoku,
 		SimpleAuthEnabled: inbound.SimpleAuthEnabled, SimpleAuthConfigured: inbound.SimpleAuthConfigured}
 	managed, err := managedInboundConfig(credentials)
 	if err != nil {

@@ -34,7 +34,7 @@
 * 界面支持英语、简体中文、繁體中文、日语、俄语、波斯语、越南语、西班牙语、土耳其语、乌克兰语和巴西葡萄牙语
 
 **Inbound 与 Client**
-* 支持 `mixed`、`socks`、`http`、`shadowsocks`、`snell`、`vmess`、`vless`、`trojan`、`hysteria2`、`tuic`、`anytls`、`mieru`、`sudoku`、`shadowquic`、`trusttunnel` 和 `hysteria2-realm` 监听
+* 支持 `mixed`、`socks`、`http`、`shadowsocks`、`snell`、`vmess`、`vless`、`trojan`、`hysteria2`、`tuic`、`anytls`、`mieru`、`sudoku`、`shadowquic`、`trusttunnel`、`naive` 和 `hysteria2-realm` 监听
 * TLS、Reality、ShadowTLS、RestTLS、TLSMirror、JLS、Trojan SS、XHTTP、mKCP、Mekya 和混淆设置
 * 每个 Client 的凭据、流量配额、到期时间、流量重置周期、到期自动续期和在线状态；Inbound 也可设置总量和到期
 * 分享链接、二维码、通过 Mihomo listener YAML 导入 Inbound、批量重置流量

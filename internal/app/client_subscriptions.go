@@ -844,6 +844,9 @@ var stashSSCiphers = []string{
 
 func stashKeepsProxy(proxy map[string]any) bool {
 	proxyType := proxyStr(proxy, "type")
+	if proxyType == "naive" || proxyType == "sudoku" {
+		return false
+	}
 	if proxyType == "ss" && !containsString(stashSSCiphers, proxyStr(proxy, "cipher")) {
 		return false
 	}

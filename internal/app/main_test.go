@@ -2252,7 +2252,7 @@ func TestSudokuListenerRendersEveryMihomoOption(t *testing.T) {
 	}
 	for key, want := range map[string]any{
 		"key": "sudoku-key", "aead-method": "aes-128-gcm", "table-type": "prefer_ascii",
-		"padding-min": 5, "padding-max": 40, "handshake-timeout": 12,
+		"padding-min": 5, "padding-max": 40, "padding-rate": 0.4, "handshake-timeout": 12,
 		"enable-pure-downlink": true, "fallback": "127.0.0.1:8080",
 	} {
 		if got := config[key]; got != want {
@@ -2298,7 +2298,7 @@ func TestSudokuOmitsUnsetOptionsButStatesNegotiatedDefaults(t *testing.T) {
 			t.Fatalf("sudoku %s = %#v, want %#v", key, got, want)
 		}
 	}
-	for _, omitted := range []string{"padding-min", "padding-max", "handshake-timeout", "custom-table", "custom-tables", "httpmask", "fallback"} {
+	for _, omitted := range []string{"padding-min", "padding-max", "padding-rate", "handshake-timeout", "custom-table", "custom-tables", "httpmask", "fallback"} {
 		if _, ok := config[omitted]; ok {
 			t.Fatalf("unset sudoku option %q must fall through to the Mihomo default: %#v", omitted, config)
 		}
@@ -2319,7 +2319,7 @@ func TestSudokuPaddingIsOnlyWrittenWhenEnabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if zero["padding-min"] != 0 || zero["padding-max"] != 0 {
+	if zero["padding-min"] != 0 || zero["padding-max"] != 0 || zero["padding-rate"] != 0.0 {
 		t.Fatalf("an explicit zero padding rate must reach Mihomo: %#v", zero)
 	}
 }
@@ -2361,14 +2361,20 @@ func TestSudokuDisabledHTTPMaskRendersTheNestedObject(t *testing.T) {
 
 func TestSaveInboundNormalizesSudokuToSingleKeyClient(t *testing.T) {
 	m := &CoreManager{dataDir: t.TempDir(), state: State{Settings: Settings{Username: "admin", Password: "hash"}}}
-	err := m.saveInbound(Inbound{
+	input := Inbound{
 		ID: "sudoku", Name: "single-sudoku", Type: "sudoku", Listen: "0.0.0.0", Port: 18477, Enabled: true,
 		Password: "legacy-inbound-key",
 		Clients: []Client{
 			{Name: "one", Password: "key-one", Enabled: true},
 			{Name: "two", Password: "key-two", Enabled: true},
 		},
-	})
+	}
+	// v2 allows several clients, so one of them may not silently disappear.
+	if err := m.saveInbound(input); err == nil {
+		t.Fatal("a v1 inbound with two clients was accepted")
+	}
+	input.Clients = input.Clients[:1]
+	err := m.saveInbound(input)
 	if err != nil {
 		t.Fatal(err)
 	}

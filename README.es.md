@@ -34,7 +34,7 @@ La documentación completa está en la [Wiki de m-ui](https://github.com/Romanov
 * Interfaz en inglés, chino simplificado, chino tradicional, japonés, ruso, persa, vietnamita, español, turco, ucraniano y portugués de Brasil
 
 **Entradas y clientes**
-* Escuchas `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel` y `hysteria2-realm`
+* Escuchas `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` y `hysteria2-realm`
 * Ajustes de TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya y ofuscación
 * Credenciales, cuotas de tráfico, caducidad, reinicios periódicos, renovación automática y estado en línea por cliente; también límites por entrada
 * Enlaces para compartir, códigos QR, importación de entradas desde el YAML de un listener de Mihomo y reinicio masivo del tráfico

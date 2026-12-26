@@ -219,7 +219,7 @@ func TestPanelShadowsocksUsersFrontend(t *testing.T) {
 	}
 	text := string(page)
 	for _, needle := range []string{
-		"function singleSecretProto(type){return ['snell','sudoku'].includes(type);}",
+		"function singleSecretProto(type,sudoku){return type==='snell'||(type==='sudoku'&&Number(sudoku?.version)!==2);}",
 		"const sharePassword=ssClientPassword(inbound,client);",
 		`name="ssServerPsk"`,
 		"password:type==='shadowsocks'&&SS_USERS_2022.includes(value('cipher').toLowerCase())?value('ssServerPsk').trim():''",

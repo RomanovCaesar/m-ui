@@ -385,7 +385,7 @@ func (m *CoreManager) receiveSyncedInbounds(sender string, items []Inbound) []in
 		candidate := cloneSyncState(next)
 		status, err := mergeSyncedInbound(&candidate, sender, in)
 		if err == nil {
-			err = checkShadowsocksUsersCore(candidate.Inbounds, coreVersion)
+			err = checkCoreFeatures(candidate.Inbounds, candidate.Outbounds, coreVersion)
 		}
 		if err == nil {
 			_, err = renderStateConfig(candidate)
@@ -538,7 +538,7 @@ func mergeSyncedInbound(state *State, sender string, in Inbound) (string, error)
 			in.Clients[i].CreatedAt = time.Now().Format(time.RFC3339)
 		}
 	}
-	if singleSecretType(in.Type) && len(in.Clients) != 1 {
+	if singleSecretInbound(in) && len(in.Clients) != 1 {
 		return "", fmt.Errorf("%s 仅支持单 Client，目标已存在另一 Client", in.Type)
 	}
 	if in.Listen == "" {
@@ -554,6 +554,9 @@ func mergeSyncedInbound(state *State, sender string, in Inbound) (string, error)
 		in.TrafficReset = "never"
 	}
 	if err := validateSyncCertificates(in); err != nil {
+		return "", err
+	}
+	if err := normalizeSudokuInbound(&in); err != nil {
 		return "", err
 	}
 	if err := normalizeInboundSecrets(&in); err != nil {

@@ -21,7 +21,7 @@ const (
 var supportedInboundTypes = []string{
 	"mixed", "socks", "http", "redir", "tproxy", "shadowsocks", "snell",
 	"vmess", "vless", "trojan", "hysteria2", "hysteria2-realm", "tuic",
-	"shadowquic", "anytls", "mieru", "sudoku", "trusttunnel",
+	"shadowquic", "anytls", "mieru", "sudoku", "trusttunnel", "naive",
 }
 
 type inboundYAMLImportRequest struct {
@@ -246,6 +246,16 @@ func inboundClientsFromYAML(inboundType string, users any, listener map[string]a
 	if inboundType == "snell" {
 		return []Client{makeClient(0, "default", "", inboundString(listener["psk"]), "", "", 0)}
 	}
+	if entries, _ := users.([]any); inboundType == "sudoku" && len(entries) > 0 {
+		result := make([]Client, 0, len(entries))
+		for index, value := range entries {
+			entry := mapValue(value)
+			credential := inboundString(entry["key"])
+			name := valueOr(inboundString(entry["alias"]), sudokuCredentialUID(credential))
+			result = append(result, makeClient(index, name, name, credential, "", "", 0))
+		}
+		return result
+	}
 	if inboundType == "sudoku" {
 		return []Client{makeClient(0, "default", "", inboundString(listener["key"]), "", "", 0)}
 	}
@@ -336,6 +346,9 @@ func applyInboundSecurityFromYAML(inbound *Inbound, listener map[string]any) {
 		inbound.ShadowTLS.Enabled = boolOrPresence(shadow, "enable")
 		inbound.ShadowTLS.Version = intValue(shadow["version"])
 		inbound.ShadowTLS.Password = inboundString(shadow["password"])
+		if users, ok := shadow["users"].([]any); ok && len(users) > 0 && inbound.ShadowTLS.Version == 3 {
+			inbound.ShadowTLS.Password = inboundString(mapValue(users[0])["password"])
+		}
 		if handshake := mapValue(shadow["handshake"]); handshake != nil {
 			inbound.ShadowTLS.Dest = inboundString(handshake["dest"])
 		}
@@ -424,6 +437,12 @@ func applyInboundProtocolFromYAML(inbound *Inbound, listener map[string]any) {
 		inbound.Hysteria2Realm.MaxRealmsPerIP = intValue(listener["max-realms-per-ip"])
 		inbound.Hysteria2Realm.TrustedProxyHeader = inboundString(listener["trusted-proxy-header"])
 		inbound.Hysteria2Realm.RealmNamePattern = inboundString(listener["realm-name-pattern"])
+	}
+	if inbound.Type == "sudoku" {
+		applySudokuFromYAML(&inbound.Sudoku, listener)
+	}
+	if inbound.Type == "naive" {
+		inbound.Naive = TrustTunnelSettings{Network: valueOr(inboundStringList(listener["network"]), "tcp"), CongestionController: inboundString(listener["congestion-controller"]), CWND: intValue(listener["cwnd"]), BBRProfile: inboundString(listener["bbr-profile"])}
 	}
 	if inbound.Type == "trusttunnel" {
 		inbound.TrustTunnel.Network = inboundStringList(listener["network"])

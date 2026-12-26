@@ -471,7 +471,7 @@ func (m *CoreManager) saveClient(inboundID string, client Client) error {
 		if inbound.ID != inboundID {
 			continue
 		}
-		if singleSecretType(inbound.Type) && len(inbound.Clients) > 0 {
+		if singleSecretInbound(*inbound) && len(inbound.Clients) > 0 {
 			if len(inbound.Clients) > 1 {
 				inbound.Clients = inbound.Clients[:1]
 			}
@@ -485,7 +485,7 @@ func (m *CoreManager) saveClient(inboundID string, client Client) error {
 				return fmt.Errorf("Mihomo %s listener 仅支持一个 %s 客户端", inbound.Type, singleSecretLabel(inbound.Type))
 			}
 		}
-		if singleSecretType(inbound.Type) {
+		if singleSecretInbound(*inbound) {
 			// The listener secret is owned by the sole client, never by the inbound.
 			inbound.Username = ""
 			inbound.Password = ""
@@ -493,6 +493,25 @@ func (m *CoreManager) saveClient(inboundID string, client Client) error {
 		}
 		if (inbound.Type == "vmess" || inbound.Type == "vless" || inbound.Type == "tuic") && client.UUID == "" {
 			return fmt.Errorf("此协议的客户端必须填写 UUID")
+		}
+		if sudokuV2(*inbound) || inbound.Type == "naive" {
+			updated := Inbound{Type: inbound.Type, Sudoku: inbound.Sudoku, Clients: []Client{client}}
+			for _, existing := range inbound.Clients {
+				if existing.ID != client.ID {
+					updated.Clients = append(updated.Clients, existing)
+				}
+			}
+			if err := normalizeSudokuInbound(&updated); err != nil {
+				return err
+			}
+			client.Password = updated.Clients[0].Password
+			check := validateNaiveClients
+			if inbound.Type == "sudoku" {
+				check = validateSudokuV2Clients
+			}
+			if err := check(updated.Clients); err != nil {
+				return err
+			}
 		}
 		if inbound.Type == "shadowsocks" {
 			return m.saveShadowsocksClientLocked(inbound, client, coreVersion)
@@ -613,7 +632,7 @@ func (a *App) handleTrafficReset(w http.ResponseWriter, r *http.Request) {
 // no InUser belong to its only client: listeners with one shared secret
 // (Snell, Sudoku, single-user Shadowsocks) never report a user.
 func soleClientOwnsTraffic(inbound Inbound) bool {
-	return singleSecretType(inbound.Type) || (inbound.Type == "shadowsocks" && !shadowsocksUsersMode(inbound))
+	return singleSecretInbound(inbound) || (inbound.Type == "shadowsocks" && !shadowsocksUsersMode(inbound))
 }
 
 // saveShadowsocksClientLocked adds or replaces a client of a shadowsocks

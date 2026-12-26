@@ -36,7 +36,7 @@
 * رابط کاربری به زبان‌های انگلیسی، چینی ساده‌شده، چینی سنتی، ژاپنی، روسی، فارسی، ویتنامی، اسپانیایی، ترکی، اوکراینی و پرتغالی برزیل
 
 **ورودی‌ها و کلاینت‌ها**
-* شنونده‌های `mixed`، `socks`، `http`، `shadowsocks`، `snell`، `vmess`، `vless`، `trojan`، `hysteria2`، `tuic`، `anytls`، `mieru`، `sudoku`، `shadowquic`، `trusttunnel` و `hysteria2-realm`
+* شنونده‌های `mixed`، `socks`، `http`، `shadowsocks`، `snell`، `vmess`، `vless`، `trojan`، `hysteria2`، `tuic`، `anytls`، `mieru`، `sudoku`، `shadowquic`، `trusttunnel`، `naive` و `hysteria2-realm`
 * تنظیمات TLS، Reality، ShadowTLS، RestTLS، TLSMirror، JLS، Trojan SS، XHTTP، mKCP، Mekya و مبهم‌سازی
 * اطلاعات احراز هویت، سهمیهٔ ترافیک، تاریخ انقضا، بازنشانی دوره‌ای، تمدید خودکار و وضعیت آنلاین برای هر کلاینت؛ محدودیت در سطح ورودی هم وجود دارد
 * لینک‌های اشتراک‌گذاری، کد QR، درون‌ریزی ورودی از YAML شنوندهٔ Mihomo و بازنشانی گروهی ترافیک

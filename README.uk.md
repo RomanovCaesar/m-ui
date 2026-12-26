@@ -34,7 +34,7 @@
 * Інтерфейс англійською, спрощеною та традиційною китайською, японською, російською, перською, в'єтнамською, іспанською, турецькою, українською та бразильською португальською
 
 **Входи та клієнти**
-* Слухачі `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel` і `hysteria2-realm`
+* Слухачі `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` і `hysteria2-realm`
 * Налаштування TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya та обфускації
 * Облікові дані, ліміти трафіку, термін дії, періодичне скидання, автоподовження та онлайн-статус для кожного клієнта; ліміти й на рівні входу
 * Посилання та QR-коди, імпорт входів із YAML-опису слухача Mihomo, масове скидання трафіку

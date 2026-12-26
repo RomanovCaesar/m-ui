@@ -62,6 +62,8 @@ type subscriptionSnapshot struct {
 	Template *compiledSubTemplate
 	// RequestURL is the URL the client fetched, for managed-config headers.
 	RequestURL string
+	// SkipNaive leaves Naive nodes out for a client whose core rejects them.
+	SkipNaive bool
 }
 
 type subscriptionClient struct {
@@ -520,6 +522,7 @@ func (a *App) handleSubscriptionRequest(w http.ResponseWriter, r *http.Request) 
 // own link source and page URLs while sharing this branching logic.
 func (a *App) respondSubscription(w http.ResponseWriter, r *http.Request, snapshot subscriptionSnapshot, format subscriptionFormat, server string, linksFn func() []subscriptionNode, renderPage func([]subscriptionNode) error) {
 	snapshot.Template = a.subTemplates.active()
+	snapshot.SkipNaive = clientCoreLacksNaive(r.UserAgent())
 	snapshot.RequestURL = subscriptionScheme(r) + "://" + subscriptionPublicHost(snapshot.Settings, r) + r.URL.RequestURI()
 	switch format {
 	case subscriptionFormatClash:
@@ -755,7 +758,8 @@ func subscriptionNodeName(inbound Inbound, client Client) string {
 }
 
 func subscriptionUnsupported(inbound Inbound) bool {
-	return containsString([]string{"snell", "sudoku", "shadowquic", "trusttunnel", "hysteria2-realm"}, inbound.Type) ||
+	return containsString([]string{"snell", "shadowquic", "trusttunnel", "hysteria2-realm"}, inbound.Type) ||
+		(inbound.Type == "sudoku" && !sudokuV2(inbound)) || (inbound.Type == "naive" && !naiveShared(inbound)) ||
 		(inbound.Type == "shadowsocks" && inbound.KcpTun.Enabled) || (inbound.Type == "vmess" && inbound.TLSMirror.Enabled) ||
 		inbound.ShadowTLS.Enabled || inbound.RestTLS.Enabled || inbound.JLS.Enabled || inbound.TrojanSS.Enabled
 }
@@ -846,6 +850,8 @@ func subscriptionShareURL(inbound Inbound, client Client, server string) string 
 		return fmt.Sprintf("socks5://%s:%s@%s:%d#%s", url.QueryEscape(subscriptionUsername(client)), url.QueryEscape(password), server, port, name)
 	case "http":
 		return fmt.Sprintf("http://%s:%s@%s:%d#%s", url.QueryEscape(subscriptionUsername(client)), url.QueryEscape(password), server, port, name)
+	case "naive":
+		return naiveShareURL(inbound, client, server, name)
 	case "mieru":
 		values := url.Values{"port": {fmt.Sprint(port)}, "protocol": {strings.ToUpper(valueOr(inbound.Mieru.Transport, "TCP"))}, "profile": {subscriptionNodeName(inbound, client)}}
 		return fmt.Sprintf("mierus://%s:%s@%s?%s#%s", url.QueryEscape(subscriptionUsername(client)), url.QueryEscape(password), server, values.Encode(), name)
@@ -891,7 +897,7 @@ func subscriptionProxies(snapshot subscriptionSnapshot, server string) []map[str
 			itemServer = item.Server
 		}
 		proxy := subscriptionProxy(item.Inbound, item.Client, itemServer)
-		if proxy == nil {
+		if proxy == nil || snapshot.SkipNaive && proxy["type"] == "naive" {
 			continue
 		}
 		name := proxy["name"].(string)
@@ -951,6 +957,11 @@ func subscriptionProxy(inbound Inbound, client Client, server string) map[string
 		proxy["type"], proxy["password"], proxy["udp"] = "trojan", client.Password, true
 		applySubscriptionProxyTransport(proxy, inbound)
 		applySubscriptionProxySecurity(proxy, inbound)
+		// Trojan is the one stream protocol whose Mihomo key is sni.
+		if name, ok := proxy["servername"]; ok {
+			proxy["sni"] = name
+			delete(proxy, "servername")
+		}
 	case "hysteria2":
 		proxy["type"], proxy["password"] = "hysteria2", client.Password
 		if inbound.TLSServerName != "" {
@@ -981,7 +992,7 @@ func subscriptionProxy(inbound Inbound, client Client, server string) map[string
 			proxy["congestion-controller"] = inbound.TUIC.CongestionController
 		}
 	case "anytls":
-		proxy["type"], proxy["password"] = "anytls", client.Password
+		proxy["type"], proxy["password"], proxy["udp"] = "anytls", client.Password, true
 		if inbound.TLSServerName != "" {
 			proxy["sni"] = inbound.TLSServerName
 		}
@@ -992,8 +1003,19 @@ func subscriptionProxy(inbound Inbound, client Client, server string) map[string
 		proxy["type"], proxy["username"], proxy["password"], proxy["udp"] = "socks5", subscriptionUsername(client), client.Password, inbound.UDP
 	case "http":
 		proxy["type"], proxy["username"], proxy["password"] = "http", subscriptionUsername(client), client.Password
+	case "naive":
+		// Clients always verify the certificate; there is no switch to skip it.
+		proxy["type"], proxy["username"], proxy["password"], proxy["protocol"] = "naive", subscriptionUsername(client), client.Password, naiveProtocol(inbound)
+		proxy["udp"], proxy["udp-over-tcp"] = true, true
+		if inbound.TLSServerName != "" {
+			proxy["sni"] = inbound.TLSServerName
+		}
+	case "sudoku":
+		if !sudokuV2SubscriptionProxy(proxy, inbound.Sudoku, client) {
+			return nil
+		}
 	case "mieru":
-		proxy["type"], proxy["username"], proxy["password"], proxy["transport"] = "mieru", subscriptionUsername(client), client.Password, strings.ToUpper(valueOr(inbound.Mieru.Transport, "TCP"))
+		proxy["type"], proxy["username"], proxy["password"], proxy["transport"], proxy["udp"] = "mieru", subscriptionUsername(client), client.Password, strings.ToUpper(valueOr(inbound.Mieru.Transport, "TCP")), true
 	default:
 		return nil
 	}

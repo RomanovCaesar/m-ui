@@ -302,7 +302,7 @@ func nativeOutbound(mapping map[string]any) (MihomoOutbound, error) {
 			}
 		}
 	}
-	for _, key := range []string{"udp", "reuse", "tls", "skip-cert-verify", "tfo", "mptcp", "lazy", "disable-udp", "remote-dns-resolve"} {
+	for _, key := range []string{"udp", "udp-over-tcp", "reuse", "tls", "skip-cert-verify", "tfo", "mptcp", "lazy", "disable-udp", "remote-dns-resolve"} {
 		if value, exists := native[key]; exists {
 			if _, ok := value.(bool); !ok {
 				return MihomoOutbound{}, fmt.Errorf("%s 必须是 true 或 false", key)
@@ -344,6 +344,15 @@ func parseMihomoShareLink(link string) ([]MihomoOutbound, error) {
 	link = strings.TrimSpace(link)
 	if link == "" || len(link) > 64*1024 || strings.ContainsAny(link, "\r\n") {
 		return nil, fmt.Errorf("请填入一条有效的节点分享链接")
+	}
+	if mapping, ok, err := parseNaiveShareLink(link); err != nil {
+		return nil, err
+	} else if ok {
+		if mapping["name"] == "" {
+			mapping["name"] = fmt.Sprintf("%v:%v", mapping["server"], mapping["port"])
+		}
+		item, err := nativeOutbound(mapping)
+		return []MihomoOutbound{item}, err
 	}
 	// The bundled Mihomo converter performs no network requests.
 	mappings, err := convert.ConvertsV2Ray([]byte(link))
@@ -466,6 +475,10 @@ func mihomoOutboundFromYAMLMap(mapping map[string]any, group bool) (MihomoOutbou
 	item.AlterID = intValue(mapping["alterId"])
 	item.Cipher = outboundStringValue(mapping["cipher"])
 	item.UDP = boolValue(mapping["udp"])
+	if item.Type == "naive" {
+		item.UDP = item.UDP && boolValue(mapping["udp-over-tcp"])
+		item.NaiveProtocol = strings.ToLower(outboundStringValue(mapping["protocol"]))
+	}
 	item.TLS = boolValue(mapping["tls"])
 	item.SkipCertVerify = boolValue(mapping["skip-cert-verify"])
 	item.SNI = firstString(mapping, "sni", "servername")

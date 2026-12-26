@@ -196,7 +196,7 @@ var yamlKeyOrder = func() map[string]int {
 		// Listener transport and routing.
 		"ws-path", "grpc-service-name", "xhttp-config", "mkcp-config", "mekya-config", "kcp-tun", "rule", "proxy", "routing-mark", "mux-option", "obfs-opts", "simple-obfs",
 		// Mieru and Sudoku listener options.
-		"traffic-pattern", "user-hint-is-mandatory", "aead-method", "table-type", "custom-table", "custom-tables", "padding-min", "padding-max", "handshake-timeout", "enable-pure-downlink", "httpmask", "fallback",
+		"traffic-pattern", "user-hint-is-mandatory", "aead-method", "table-type", "custom-table", "custom-tables", "padding-min", "padding-max", "padding-rate", "udp-mode", "handshake-timeout", "enable-pure-downlink", "httpmask", "fallback",
 		// Hysteria2 realm rendezvous API options.
 		"token", "max-realms", "max-realms-per-ip", "trusted-proxy-header", "realm-name-pattern", "realm-opts",
 		// ShadowQuic and TrustTunnel listener options.
@@ -230,7 +230,7 @@ var listenerYAMLOrder = func() map[string]int {
 		// Mieru.
 		"traffic-pattern", "user-hint-is-mandatory",
 		// Sudoku.
-		"aead-method", "table-type", "custom-table", "custom-tables", "padding-min", "padding-max", "handshake-timeout", "enable-pure-downlink", "httpmask", "fallback",
+		"aead-method", "table-type", "custom-table", "custom-tables", "padding-min", "padding-max", "padding-rate", "udp-mode", "handshake-timeout", "enable-pure-downlink", "httpmask", "fallback",
 		// Hysteria2 realm rendezvous API.
 		"max-realms", "max-realms-per-ip", "trusted-proxy-header", "realm-name-pattern",
 		// Stream transports.

@@ -72,6 +72,10 @@ func (m *CoreManager) monitorTraffic() {
 			m.coreUploadSample = 0
 			m.coreDownloadSample = 0
 		}
+		if !running {
+			// The core may have died by itself, without stopCore saving.
+			m.saveTrafficLocked(time.Now())
+		}
 		m.mu.Unlock()
 		if !running {
 			continue
@@ -246,12 +250,22 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 	if outboundTraffic != nil {
 		m.state.OutboundTraffic = outboundTraffic
 	}
-	if changed && (m.lastTrafficSave.IsZero() || now.Sub(m.lastTrafficSave) >= time.Duration(basics.TrafficSaveSeconds)*time.Second) {
-		if err := m.saveLocked(); err == nil {
-			m.lastTrafficSave = now
-		}
-	}
+	m.trafficUnsaved = m.trafficUnsaved || changed
+	m.saveTrafficLocked(now)
 	m.flushExternalTrafficLocked(now)
+}
+
+// saveTrafficLocked writes counted traffic at most every TrafficSaveSeconds. It
+// runs on every sample, also without new traffic: the last seconds of a
+// connection would otherwise stay in memory until the next one.
+func (m *CoreManager) saveTrafficLocked(now time.Time) {
+	interval := time.Duration(effectiveMihomoBasics(m.state).TrafficSaveSeconds) * time.Second
+	if !m.trafficUnsaved || !m.lastTrafficSave.IsZero() && now.Sub(m.lastTrafficSave) < interval {
+		return
+	}
+	if err := m.saveLocked(); err == nil {
+		m.lastTrafficSave = now
+	}
 }
 
 func (m *CoreManager) recordExternalInboundDeltaLocked(id, tag string, upload, download uint64) {

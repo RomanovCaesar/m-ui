@@ -649,6 +649,7 @@ type CoreManager struct {
 	coreUploadSample   uint64
 	coreDownloadSample uint64
 	lastTrafficSave    time.Time
+	trafficUnsaved     bool
 	lastStateBackup    time.Time
 	// stateDigest is the SHA-256 of state.json as this process last read or wrote
 	// it, so a save can tell that `m-ui configure` changed the file meanwhile.
@@ -1803,6 +1804,7 @@ func (m *CoreManager) saveLocked() error {
 		return err
 	}
 	m.stateDigest = sha256.Sum256(data)
+	m.trafficUnsaved = false
 	return nil
 }
 
@@ -4695,6 +4697,10 @@ func (m *CoreManager) stopCore() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.runningLocked() {
+		// When systemd stops the service, the core can exit before the panel.
+		if m.trafficUnsaved {
+			_ = m.saveLocked()
+		}
 		return nil
 	}
 	cmd := m.cmd

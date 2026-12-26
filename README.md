@@ -41,13 +41,14 @@ For complete documentation, visit the [m-ui Wiki](https://github.com/RomanovCaes
 
 **Subscriptions**
 * Browser subscription page with usage, quota, expiry, nodes, and one-click import into Clash Caesar
-* **Subscription templates:** every subscription is a complete client profile built from the built-in China / Russia / Iran template or your own Mihomo template
+* **Subscription templates:** every subscription is a complete client profile built from the built-in China / Russia / Iran template or your own Mihomo template, with updates from a download link
 * Full profiles for Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X, and Egern; node lists for V2Box, V2RayNG, Shadowrocket, and other share-link clients
 * Per-user subscription tokens and an optional dedicated subscription port
 
 **Mihomo Settings**
 * Basics: routing mode, direct IP version, IPv6, TCP concurrency, statistics, logs, and basic routing
 * Outbounds (including Snell, WireGuard, and OpenVPN) and policy groups, with a form editor, native YAML, and share-link conversion
+* Subscription sources: the server's outbounds can use the nodes of a subscription link; `select` groups switch nodes from the panel
 * Ordered routing rules, including `AND` rules
 * Cloudflare WARP outbounds and VPNGate residential exits by country and ISP
 

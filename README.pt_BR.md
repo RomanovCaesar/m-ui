@@ -41,13 +41,14 @@ A documentação completa está na [Wiki do m-ui](https://github.com/RomanovCaes
 
 **Assinaturas**
 * Página de assinatura no navegador com uso, cota, expiração, nós e importação para o Clash Caesar com um clique
-* **Modelos de assinatura:** cada assinatura é um perfil completo de cliente, gerado a partir do modelo embutido (China / Rússia / Irã) ou do seu próprio modelo do Mihomo
+* **Modelos de assinatura:** cada assinatura é um perfil completo de cliente, gerado a partir do modelo embutido (China / Rússia / Irã) ou do seu próprio modelo do Mihomo, com atualização por link de download
 * Perfis completos para Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X e Egern; listas de nós para V2Box, V2RayNG, Shadowrocket e outros clientes de links
 * Token de assinatura por usuário e porta de assinatura dedicada opcional
 
 **Configurações do Mihomo**
 * Basics: modo de roteamento, versão de IP para conexões diretas, IPv6, TCP simultâneo, estatísticas, logs e roteamento básico
 * Saídas (incluindo Snell, WireGuard e OpenVPN) e grupos de políticas, com formulário, YAML nativo e conversão de links
+* Fontes de assinatura: as saídas do servidor podem usar os nós de um link de assinatura; o nó dos grupos `select` é trocado no painel
 * Regras de roteamento avaliadas de cima para baixo, incluindo regras `AND`
 * Saídas do Cloudflare WARP e saídas residenciais do VPNGate por país e provedor
 

@@ -41,13 +41,14 @@
 
 **订阅**
 * 浏览器订阅页，显示用量、配额、到期时间和节点，可一键导入 Clash Caesar
-* **订阅模版**：每个订阅都是完整的客户端配置，可使用内置的中国 / 俄国 / 伊朗模版，也可导入自己的 Mihomo 模版
+* **订阅模版**：每个订阅都是完整的客户端配置，可使用内置的中国 / 俄国 / 伊朗模版，也可导入自己的 Mihomo 模版，并可从下载链接更新
 * 为 Mihomo/Clash、Stash、sing-box、Surge、Surfboard、Loon、Quantumult X、Egern 生成完整配置；为 V2Box、V2RayNG、Shadowrocket 等分享链接类客户端提供节点列表
 * 每个用户独立的订阅 token，可选独立订阅端口
 
 **Mihomo 设置**
 * Basics：运行模式、直连 IP 版本、IPv6、TCP 并发、统计、日志和基础分流
 * Outbounds（包括 Snell、WireGuard、OpenVPN）和策略组，支持表单、原生 YAML 和分享链接转换
+* 订阅源：服务器出站可以使用订阅链接里的节点；`select` 策略组可以在面板里切换节点
 * 自上而下匹配的路由规则，支持 `AND` 组合规则
 * Cloudflare WARP 出站，以及按国家和运营商选择的 VPNGate 家宽出口
 

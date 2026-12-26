@@ -41,13 +41,14 @@ La documentación completa está en la [Wiki de m-ui](https://github.com/Romanov
 
 **Suscripciones**
 * Página de suscripción en el navegador con uso, cuota, caducidad, nodos e importación en Clash Caesar con un clic
-* **Plantillas de suscripción:** cada suscripción es un perfil completo de cliente, generado a partir de la plantilla integrada (China / Rusia / Irán) o de tu propia plantilla de Mihomo
+* **Plantillas de suscripción:** cada suscripción es un perfil completo de cliente, generado a partir de la plantilla integrada (China / Rusia / Irán) o de tu propia plantilla de Mihomo, con actualización desde un enlace de descarga
 * Perfiles completos para Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X y Egern; listas de nodos para V2Box, V2RayNG, Shadowrocket y otros clientes de enlaces
 * Token de suscripción por usuario y puerto de suscripción dedicado opcional
 
 **Ajustes de Mihomo**
 * Basics: modo de enrutamiento, versión de IP para conexiones directas, IPv6, TCP concurrente, estadísticas, registros y enrutamiento básico
 * Salidas (incluidas Snell, WireGuard y OpenVPN) y grupos de políticas, con formulario, YAML nativo y conversión de enlaces
+* Fuentes de suscripción: las salidas del servidor pueden usar los nodos de un enlace de suscripción; el nodo de los grupos `select` se cambia desde el panel
 * Reglas de enrutamiento evaluadas de arriba abajo, incluidas reglas `AND`
 * Salidas de Cloudflare WARP y salidas residenciales de VPNGate por país y proveedor
 

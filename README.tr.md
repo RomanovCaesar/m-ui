@@ -41,13 +41,14 @@ Tüm belgeler [m-ui Wiki](https://github.com/RomanovCaesar/m-ui/wiki) sayfasınd
 
 **Abonelikler**
 * Kullanım, kota, son kullanma tarihi ve düğümleri gösteren, Clash Caesar içine tek tıkla aktarma sunan tarayıcı abonelik sayfası
-* **Abonelik şablonları:** her abonelik, yerleşik şablondan (Çin / Rusya / İran) veya kendi Mihomo şablonunuzdan oluşturulan eksiksiz bir istemci profilidir
+* **Abonelik şablonları:** her abonelik, yerleşik şablondan (Çin / Rusya / İran) veya kendi Mihomo şablonunuzdan oluşturulan eksiksiz bir istemci profilidir; indirme bağlantısından güncellenebilir
 * Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X ve Egern için tam profiller; V2Box, V2RayNG, Shadowrocket ve diğer bağlantı tabanlı istemciler için düğüm listeleri
 * Kullanıcı başına abonelik belirteci ve isteğe bağlı ayrı abonelik portu
 
 **Mihomo Ayarları**
 * Basics: yönlendirme modu, doğrudan bağlantılar için IP sürümü, IPv6, eşzamanlı TCP, istatistikler, günlükler ve temel yönlendirme
 * Çıkışlar (Snell, WireGuard ve OpenVPN dahil) ve politika grupları; form, yerel YAML ve bağlantı dönüştürme ile
+* Abonelik kaynakları: sunucunun çıkışları bir abonelik bağlantısındaki düğümleri kullanabilir; `select` gruplarının düğümü panelden değiştirilir
 * Yukarıdan aşağıya değerlendirilen yönlendirme kuralları, `AND` kuralları dahil
 * Cloudflare WARP çıkışları ve ülke ile operatöre göre VPNGate ev interneti çıkışları
 

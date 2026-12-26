@@ -41,13 +41,14 @@
 
 **訂閱**
 * 瀏覽器訂閱頁，顯示用量、配額、到期時間和節點，可一鍵匯入 Clash Caesar
-* **訂閱範本**：每個訂閱都是完整的用戶端設定，可使用內建的中國 / 俄羅斯 / 伊朗範本，也可匯入自己的 Mihomo 範本
+* **訂閱範本**：每個訂閱都是完整的用戶端設定，可使用內建的中國 / 俄羅斯 / 伊朗範本，也可匯入自己的 Mihomo 範本，並可從下載連結更新
 * 為 Mihomo/Clash、Stash、sing-box、Surge、Surfboard、Loon、Quantumult X、Egern 產生完整設定；為 V2Box、V2RayNG、Shadowrocket 等分享連結類用戶端提供節點清單
 * 每個使用者獨立的訂閱 token，可選獨立訂閱連接埠
 
 **Mihomo 設定**
 * Basics：執行模式、直連 IP 版本、IPv6、TCP 並行、統計、日誌和基礎分流
 * Outbounds（包括 Snell、WireGuard、OpenVPN）和策略組，支援表單、原生 YAML 和分享連結轉換
+* 訂閱來源：伺服器出站可以使用訂閱連結裡的節點；`select` 策略組可以在面板裡切換節點
 * 由上而下比對的路由規則，支援 `AND` 組合規則
 * Cloudflare WARP 出站，以及依國家和電信業者選擇的 VPNGate 家用寬頻出口
 

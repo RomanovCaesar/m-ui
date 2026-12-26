@@ -39,20 +39,20 @@ type compatCase struct {
 	since string
 }
 
-// TestRealCoreCarriesEveryInbound starts a real core with one inbound of every
-// kind the panel can create and sends TCP and UDP data through each of them.
-// `mihomo -t` is no substitute: it accepts listeners that then fail to start
-// and fields the core no longer reads.
-//
-//	MUI_TEST_CORE         the server's core
-//	MUI_TEST_CLIENT_CORE  the client's core, default the same; set it to an
-//	                      older release to check that existing clients still work
-func TestRealCoreCarriesEveryInbound(t *testing.T) {
-	core := os.Getenv("MUI_TEST_CORE")
-	if core == "" {
-		t.Skip("MUI_TEST_CORE is not set")
-	}
-	clientCore := valueOr(os.Getenv("MUI_TEST_CLIENT_CORE"), core)
+// compatBench holds one inbound of every kind in a manager, a client core
+// configuration with one local mixed port per inbound, and the test targets.
+type compatBench struct {
+	m            *CoreManager
+	cases        []compatCase
+	local        map[string]int // case name -> local port of the client core; 0 is not supported by the cores
+	clientConfig []byte
+	body         []byte
+	plain        string // HTTP server that sends body
+	echo         *net.UDPAddr
+}
+
+func newCompatBench(t *testing.T, core, clientCore string) *compatBench {
+	t.Helper()
 	// Both cores run on 127.0.0.1. The core's loopback check compares ports without
 	// telling TCP from UDP, so a QUIC client whose UDP port happens to equal one of
 	// the server's outbound TCP ports would be refused.
@@ -69,20 +69,20 @@ func TestRealCoreCarriesEveryInbound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer plain.Close()
+	t.Cleanup(func() { plain.Close() })
 	go func() { _ = http.Serve(plain, handler) }()
 	// The site Reality, ShadowTLS, RestTLS, JLS and tlsmirror hide behind.
 	cover, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{pair}, NextProtos: []string{"h2", "http/1.1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer cover.Close()
+	t.Cleanup(func() { cover.Close() })
 	go func() { _ = http.Serve(cover, handler) }()
 	echo, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer echo.Close()
+	t.Cleanup(func() { echo.Close() })
 	go func() {
 		buffer := make([]byte, 2048)
 		for {
@@ -227,16 +227,34 @@ func TestRealCoreCarriesEveryInbound(t *testing.T) {
 		listeners = append(listeners, map[string]any{"name": c.name, "type": "mixed", "listen": "127.0.0.1", "port": local[c.name], "udp": true, "proxy": c.name})
 	}
 	m.state.Settings.APIAddress = fmt.Sprintf("127.0.0.1:%d", compatPort(t))
-	serverConfig, err := m.renderConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
 	clientConfig, err := marshalYAML(map[string]any{"mode": "rule", "log-level": "warning", "ipv6": false, "proxies": proxies, "listeners": listeners, "rules": []any{"MATCH,DIRECT"}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	return &compatBench{m: m, cases: cases, local: local, clientConfig: clientConfig, body: body, plain: plain.Addr().String(), echo: echo.LocalAddr().(*net.UDPAddr)}
+}
+
+// TestRealCoreCarriesEveryInbound starts a real core with one inbound of every
+// kind the panel can create and sends TCP and UDP data through each of them.
+// `mihomo -t` is no substitute: it accepts listeners that then fail to start
+// and fields the core no longer reads.
+//
+//	MUI_TEST_CORE         the server's core
+//	MUI_TEST_CLIENT_CORE  the client's core, default the same; set it to an
+//	                      older release to check that existing clients still work
+func TestRealCoreCarriesEveryInbound(t *testing.T) {
+	core := os.Getenv("MUI_TEST_CORE")
+	if core == "" {
+		t.Skip("MUI_TEST_CORE is not set")
+	}
+	clientCore := valueOr(os.Getenv("MUI_TEST_CLIENT_CORE"), core)
+	bench := newCompatBench(t, core, clientCore)
+	serverConfig, err := bench.m.renderConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
 	serverLog := startCompatCore(t, core, serverConfig)
-	clientLog := startCompatCore(t, clientCore, clientConfig)
+	clientLog := startCompatCore(t, clientCore, bench.clientConfig)
 	time.Sleep(1500 * time.Millisecond)
 	for _, line := range strings.Split(serverLog(), "\n") {
 		if strings.Contains(line, "listen err") || strings.Contains(line, "level=fatal") {
@@ -245,21 +263,21 @@ func TestRealCoreCarriesEveryInbound(t *testing.T) {
 	}
 
 	var wait sync.WaitGroup
-	for _, c := range cases {
-		if local[c.name] == 0 {
+	for _, c := range bench.cases {
+		if bench.local[c.name] == 0 {
 			continue
 		}
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			address := fmt.Sprintf("127.0.0.1:%d", local[c.name])
-			if err := compatFetch(address, "http://"+plain.Addr().String()+"/", body, c.keepAlive); err != nil {
+			address := fmt.Sprintf("127.0.0.1:%d", bench.local[c.name])
+			if err := compatFetch(address, "http://"+bench.plain+"/", bench.body, c.keepAlive); err != nil {
 				t.Errorf("%s TCP: %v", c.name, err)
 			}
 			if c.noUDP {
 				return
 			}
-			if err := compatUDP(address, echo.LocalAddr().(*net.UDPAddr)); err != nil {
+			if err := compatUDP(address, bench.echo); err != nil {
 				t.Errorf("%s UDP: %v", c.name, err)
 			}
 		}()

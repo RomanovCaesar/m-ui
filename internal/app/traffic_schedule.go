@@ -27,6 +27,9 @@ func validateClientSchedule(client Client) error {
 	if err := validateResetDay(client.TrafficReset, client.TrafficResetDay); err != nil {
 		return err
 	}
+	if err := validateIPLimit(client.LimitIP); err != nil {
+		return err
+	}
 	modes := 0
 	for _, value := range []int{client.RenewDays, client.RenewDay, client.RenewWeekday} {
 		if value < 0 {
@@ -173,7 +176,7 @@ func renewClient(client *Client, now time.Time) bool {
 }
 
 // servedKeys lists the inbounds and clients the generated configuration lets in,
-// so a reset or renewal that brings one back can restart Mihomo.
+// so a reset or renewal that brings one back is applied to Mihomo.
 func servedKeys(state State, now int64) map[string]bool {
 	keys := map[string]bool{}
 	for _, inbound := range state.Inbounds {
@@ -217,6 +220,7 @@ func (m *CoreManager) applyScheduledTrafficResets() {
 			client := &inbound.Clients[clientIndex]
 			if renewClient(client, now) {
 				m.addLogLocked(fmt.Sprintf("客户端 %s/%s 已自动续期至 %s（第 %d 次）", inbound.Name, client.Name, time.UnixMilli(client.ExpiryTime).In(location).Format("2006-01-02 15:04"), client.RenewCount))
+				m.notify("renewed", "renewed", "client", inbound.Name+"/"+client.Name, "time", time.UnixMilli(client.ExpiryTime).In(location).Format("2006-01-02 15:04"))
 				changed = true
 			}
 			if !client.Enabled || client.TrafficReset == "" || client.TrafficReset == "never" {
@@ -247,12 +251,6 @@ func (m *CoreManager) applyScheduledTrafficResets() {
 	// A client or inbound the configuration had shut out is allowed again: the
 	// listeners only learn that from a new configuration.
 	if restored && running {
-		go func() {
-			if err := m.restartCore(); err != nil {
-				m.mu.Lock()
-				m.addLogLocked("应用流量重置失败: " + err.Error())
-				m.mu.Unlock()
-			}
-		}()
+		m.scheduleApply(false)
 	}
 }

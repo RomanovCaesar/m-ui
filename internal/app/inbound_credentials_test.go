@@ -68,8 +68,8 @@ func TestImportedInboundFollowsItsClients(t *testing.T) {
 		t.Fatalf("a disabled client can still connect: %v", users)
 	}
 	m.state.Inbounds[0].Clients[1].Total, m.state.Inbounds[0].Clients[1].Traffic.Up = 10, 10
-	if config, err := renderStateConfig(m.state); err != nil || strings.Contains(string(config), second) || strings.Contains(string(config), first) {
-		t.Fatalf("an inbound whose clients are all cut off was rendered (err %v)", err)
+	if config, err := renderStateConfig(m.state); err != nil || strings.Contains(string(config), first) || !strings.Contains(string(config), refuseUserRule(m.state.Inbounds[0].Name, "bob")) {
+		t.Fatalf("a used-up client is not refused (err %v):\n%s", err, config)
 	}
 	// Deleting the last client must not bring the imported entry back.
 	m.state.Inbounds[0].Clients = nil

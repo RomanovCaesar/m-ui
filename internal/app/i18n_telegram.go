@@ -1,0 +1,25 @@
+package app
+
+// Server messages of the Telegram notifications and encrypted backups.
+//
+// Order: en, zh-TW, ja, ru, fa, vi, es, tr, uk, pt-BR.
+var telegramMessages = map[string][10]string{
+	"Telegram Bot Token 格式不正确": {"The Telegram bot token has the wrong format", "Telegram Bot Token 格式不正確", "Telegram ボットトークンの形式が正しくありません", "Неверный формат токена бота Telegram", "قالب توکن ربات تلگرام درست نیست", "Token bot Telegram không đúng định dạng", "El token del bot de Telegram no tiene el formato correcto", "Telegram bot belirtecinin biçimi yanlış", "Неправильний формат токена бота Telegram", "O token do bot do Telegram está em formato incorreto"},
+	"Telegram Chat ID 格式不正确":   {"The Telegram chat ID has the wrong format", "Telegram Chat ID 格式不正確", "Telegram のチャット ID の形式が正しくありません", "Неверный формат ID чата Telegram", "قالب شناسهٔ گفتگوی تلگرام درست نیست", "Chat ID Telegram không đúng định dạng", "El ID de chat de Telegram no tiene el formato correcto", "Telegram sohbet kimliğinin biçimi yanlış", "Неправильний формат ID чату Telegram", "O ID do chat do Telegram está em formato incorreto"},
+	"请先填写 Bot Token 和 Chat ID": {"Enter the bot token and the chat ID first", "請先填寫 Bot Token 和 Chat ID", "先にボットトークンとチャット ID を入力してください", "Сначала укажите токен бота и ID чата", "نخست توکن ربات و شناسهٔ گفتگو را وارد کنید", "Hãy nhập Bot Token và Chat ID trước", "Introduce primero el token del bot y el ID de chat", "Önce bot belirtecini ve sohbet kimliğini girin", "Спершу вкажіть токен бота та ID чату", "Informe primeiro o token do bot e o ID do chat"},
+	"Telegram 通知设置无效":          {"Invalid Telegram notification settings", "Telegram 通知設定無效", "Telegram 通知の設定が無効です", "Неверные настройки уведомлений Telegram", "تنظیمات اعلان تلگرام نامعتبر است", "Cài đặt thông báo Telegram không hợp lệ", "Ajustes de notificaciones de Telegram no válidos", "Telegram bildirim ayarları geçersiz", "Неправильні налаштування сповіщень Telegram", "Configurações de notificação do Telegram inválidas"},
+	"连接 Telegram 失败":           {"Cannot reach Telegram", "連線 Telegram 失敗", "Telegram に接続できません", "Не удалось связаться с Telegram", "اتصال به تلگرام ناموفق بود", "Không kết nối được Telegram", "No se puede conectar con Telegram", "Telegram'a ulaşılamıyor", "Не вдалося зв'язатися з Telegram", "Não foi possível conectar ao Telegram"},
+	"Telegram 返回错误":            {"Telegram answered with an error", "Telegram 傳回錯誤", "Telegram がエラーを返しました", "Telegram вернул ошибку", "تلگرام خطا برگرداند", "Telegram trả về lỗi", "Telegram devolvió un error", "Telegram hata döndürdü", "Telegram повернув помилку", "O Telegram retornou um erro"},
+	"Telegram 通知发送失败":          {"Sending the Telegram notification failed", "Telegram 通知傳送失敗", "Telegram 通知を送信できませんでした", "Не удалось отправить уведомление Telegram", "فرستادن اعلان تلگرام ناموفق بود", "Gửi thông báo Telegram thất bại", "No se pudo enviar la notificación de Telegram", "Telegram bildirimi gönderilemedi", "Не вдалося надіслати сповіщення Telegram", "Falha ao enviar a notificação do Telegram"},
+	"Telegram 自动备份失败":          {"The automatic backup to Telegram failed", "Telegram 自動備份失敗", "Telegram への自動バックアップに失敗しました", "Автоматическая копия в Telegram не отправлена", "پشتیبان خودکار به تلگرام ناموفق بود", "Sao lưu tự động lên Telegram thất bại", "Falló la copia automática a Telegram", "Telegram'a otomatik yedekleme başarısız", "Автоматична копія в Telegram не вдалася", "Falha no backup automático para o Telegram"},
+	"备份已加密，请输入备份密码":            {"The backup is encrypted; enter its password", "備份已加密，請輸入備份密碼", "バックアップは暗号化されています。パスワードを入力してください", "Копия зашифрована; введите пароль", "پشتیبان رمزگذاری شده است؛ گذرواژه را وارد کنید", "Bản sao lưu đã mã hóa; hãy nhập mật khẩu", "La copia está cifrada; introduce su contraseña", "Yedek şifreli; parolasını girin", "Копію зашифровано; введіть пароль", "O backup está criptografado; digite a senha"},
+	"备份密码错误，或备份文件已损坏":          {"Wrong backup password, or the file is damaged", "備份密碼錯誤，或備份檔案已損毀", "パスワードが違うか、ファイルが壊れています", "Неверный пароль копии или файл повреждён", "گذرواژه اشتباه است یا فایل خراب است", "Sai mật khẩu sao lưu hoặc tệp bị hỏng", "Contraseña incorrecta o archivo dañado", "Yedek parolası yanlış veya dosya bozuk", "Неправильний пароль копії або файл пошкоджено", "Senha do backup incorreta ou arquivo danificado"},
+}
+
+var telegramPatterns = []serverMessagePattern{
+	{`^自动备份需要至少 (\d+) 个字符的备份密码$`, "The automatic backup needs a password of at least $1 characters", [9]string{"自動備份需要至少 $1 個字元的備份密碼", "自動バックアップには $1 文字以上のパスワードが必要です", "Для автоматической копии нужен пароль не короче $1 символов", "پشتیبان خودکار به گذرواژه‌ای با دست‌کم $1 نویسه نیاز دارد", "Sao lưu tự động cần mật khẩu ít nhất $1 ký tự", "La copia automática necesita una contraseña de al menos $1 caracteres", "Otomatik yedek için en az $1 karakterlik parola gerekir", "Для автоматичної копії потрібен пароль щонайменше з $1 символів", "O backup automático precisa de uma senha com pelo menos $1 caracteres"}},
+}
+
+func init() {
+	registerServerMessages(telegramMessages, telegramPatterns)
+}

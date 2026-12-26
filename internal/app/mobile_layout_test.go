@@ -57,9 +57,11 @@ func TestPhonesKeepEveryTableColumn(t *testing.T) {
 func TestPhoneLayoutBasics(t *testing.T) {
 	css := readWebFile(t, "mobile.css")
 	for what, rule := range map[string]string{
-		"the top bar stays while scrolling":  "html body .content { height: max-content; min-height: 100%; }",
-		"iOS does not zoom into form fields": "font-size: 16px !important;",
-		"short screens (iPhone Duo 594x368)": "@media (max-height: 480px)",
+		"five glass tabs fit a phone":          "html body .settings-tabbar.has-liquid-tabbar { --lt-seg-h: 46px; }",
+		"the IP badge leaves the buttons free": "html body .client-online:has(.client-ips) { gap: 4px; font-size: 0; }",
+		"the top bar stays while scrolling":    "html body .content { height: max-content; min-height: 100%; }",
+		"iOS does not zoom into form fields":   "font-size: 16px !important;",
+		"short screens (iPhone Duo 594x368)":   "@media (max-height: 480px)",
 	} {
 		if !strings.Contains(css, rule) {
 			t.Fatalf("mobile.css lost: %s", what)

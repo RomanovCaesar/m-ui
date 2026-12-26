@@ -21,7 +21,7 @@
     return element;
   };
 
-  const show = ({title, message, input, confirmText, danger}) => new Promise(resolve => {
+  const show = ({title, message, input, confirmText, cancelText, danger, info}) => new Promise(resolve => {
     const job = () => {
       const backdrop = document.createElement('div');
       backdrop.className = 'modal-backdrop mui-dialog open';
@@ -46,6 +46,8 @@
       if (input) {
         field = document.createElement('input');
         field.className = 'mui-dialog-input';
+        field.type = input.type || 'text';
+        if (input.type === 'password') field.autocomplete = 'current-password';
         field.value = input.value ?? '';
         field.spellcheck = false;
         field.setAttribute('aria-label', message);
@@ -54,9 +56,10 @@
 
       const footer = document.createElement('footer');
       footer.className = 'modal-footer';
-      const cancel = button('outline-btn', muiT('common.cancel'));
+      const cancel = button('outline-btn', cancelText || muiT('common.cancel'));
       const ok = button(danger ? 'danger-btn' : 'primary-btn', confirmText || muiT('common.confirm'));
-      footer.append(cancel, ok);
+      if (!info) footer.append(cancel);
+      footer.append(ok);
       panel.append(header, content, footer);
       backdrop.appendChild(panel);
 
@@ -77,7 +80,7 @@
         else if (event.key === 'Enter' && !event.isComposing && (event.target === field || event.target === ok)) { event.preventDefault(); event.stopPropagation(); accept(); }
         else if (event.key === 'Tab') {
           // Keep the focus inside the dialog.
-          const stops = [field, cancel, ok].filter(Boolean);
+          const stops = [field, info ? null : cancel, ok].filter(Boolean);
           const index = stops.indexOf(document.activeElement);
           event.preventDefault();
           stops[(index + (event.shiftKey ? stops.length - 1 : 1)) % stops.length].focus();
@@ -102,13 +105,15 @@
     title: options.title || muiT('dialog.confirmTitle'),
     message,
     confirmText: options.confirmText,
+    cancelText: options.cancelText,
     danger: !!options.danger,
+    info: !!options.info,  // a notice with one button
   });
 
   window.muiPrompt = (message, value = '', options = {}) => show({
     title: options.title || muiT('dialog.promptTitle'),
     message,
-    input: {value},
+    input: {value, type: options.type},
     confirmText: options.confirmText,
     danger: false,
   });

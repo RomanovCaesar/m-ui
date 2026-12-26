@@ -631,7 +631,7 @@ var messagesEN = map[string]string{
 	// —— 备份与核心维护 ——
 	"无法读取备份文件":                      "Cannot read the backup file",
 	"请选择 m-ui 备份文件":                 "Choose an m-ui backup file",
-	"备份恢复成功，请按需重启核心":                "Backup restored — restart the core if needed",
+	"备份恢复成功":                        "Backup restored",
 	"版本标签无效":                        "Invalid version tag",
 	"Geofile 更新完成":                  "Geofiles updated",
 	"备份文件超过 32 MB 限制":               "The backup file exceeds the 32 MB limit",

@@ -2,6 +2,7 @@ package app
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
@@ -181,5 +182,74 @@ func TestRunningPanelKeepsSettingsWrittenByConfigure(t *testing.T) {
 	// The running panel uses the new settings at once (the login checks them).
 	if panel.state.Settings.Username != "caesar311" || !verifyPassword(panel.state.Settings.Password, "NewPassword456") {
 		t.Fatal("the running panel did not take over the new settings")
+	}
+}
+
+// A panel saves traffic every few seconds. A save that fell between the command
+// line reading and writing state.json used to win, and the new password was lost
+// although the command reported success.
+func TestConfigureWinsOverAPanelSavingMeanwhile(t *testing.T) {
+	dir := t.TempDir()
+	if err := runConfigureCLI([]string{"--data-dir", dir, "--port", "34567", "--username", "old", "--password", "OldPassword123"}); err != nil {
+		t.Fatal(err)
+	}
+	panel := &CoreManager{dataDir: dir, connectionStats: map[string]connectionSample{}, enforcedClients: map[string]bool{}}
+	if err := panel.load(); err != nil {
+		t.Fatal(err)
+	}
+	save := func(m *CoreManager) {
+		t.Helper()
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if err := m.saveLocked(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored := func() Settings {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join(dir, stateFileName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var state State
+		if err := json.Unmarshal(data, &state); err != nil {
+			t.Fatal(err)
+		}
+		return state.Settings
+	}
+
+	command, err := cliManager(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel.state.Inbounds = append(panel.state.Inbounds, Inbound{ID: "changed", Name: "changed"})
+	save(panel)
+	settings := command.state.Settings
+	settings.Username, settings.Password = "new", "NewPassword456"
+	if err := command.updateSettings(settings); err != nil {
+		t.Fatal(err)
+	}
+	if got := stored(); got.Username != "new" || !verifyPassword(got.Password, "NewPassword456") {
+		t.Fatalf("the panel's save won: username %q", got.Username)
+	}
+
+	// The panel had read the file before the command wrote it.
+	old, err := json.Marshal(panel.state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, stateFileName), old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := command.confirmSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if got := stored(); got.Username != "new" {
+		t.Fatalf("the overwritten settings were not written again: username %q", got.Username)
+	}
+
+	save(panel)
+	if got := stored(); got.Username != "new" || panel.state.Settings.Username != "new" {
+		t.Fatalf("the panel did not take the new settings over: %q", got.Username)
 	}
 }

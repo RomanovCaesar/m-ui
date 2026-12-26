@@ -101,17 +101,11 @@
       <div class="ximport-actions">
         <button class="outline-btn" type="button" id="ximport-download">${SF('download')} <span>${esc(muiT('ximport.downloadLog'))}</span></button>
         <button class="outline-btn" type="button" id="ximport-again">${SF('plus')} <span>${esc(muiT('ximport.again'))}</span></button>
-        ${failure ? '' : `<button class="primary-btn" type="button" id="ximport-restart">${SF('reload')} <span>${esc(muiT('ximport.restart'))}</span></button>`}
       </div>`;
     $('#ximport-form', modal).hidden = true;
     box.hidden = false;
     $('#ximport-download', box).onclick = downloadLog;
     $('#ximport-again', box).onclick = reset;
-    const restart = $('#ximport-restart', box);
-    if (restart) restart.onclick = async () => {
-      if (typeof coreAction === 'function') await coreAction('restart');
-      closeModal(modal);
-    };
   }
 
   function downloadLog() {

@@ -21,6 +21,7 @@ type meshTestPanel struct {
 	network *PeerNetwork
 	server  *httptest.Server
 	dir     string
+	app     *App
 }
 
 func newMeshTestPanel(t *testing.T, name string) *meshTestPanel {
@@ -38,7 +39,7 @@ func newMeshTestPanel(t *testing.T, name string) *meshTestPanel {
 		t.Fatal(err)
 	}
 	t.Cleanup(p.client.CloseIdleConnections)
-	return &meshTestPanel{p, server, dir}
+	return &meshTestPanel{p, server, dir, app}
 }
 func connectMeshPanels(t *testing.T, from, to *meshTestPanel) {
 	t.Helper()

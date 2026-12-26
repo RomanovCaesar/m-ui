@@ -192,6 +192,7 @@ func (a *App) handleMihomoSettings(w http.ResponseWriter, r *http.Request) {
 		// have been written successfully. Dialling happens in the background so
 		// saving the page never waits for a volunteer node.
 		go a.manager.syncVPNGateTasks()
+		a.manager.applySaved()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("Mihomo 分流设置已保存")})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, apiResponse{Message: "method not allowed"})

@@ -31,12 +31,16 @@ For complete documentation, visit the [m-ui Wiki](https://github.com/RomanovCaes
 * Mihomo version switching from official MetaCubeX releases, and GeoIP / GeoSite / MetaDB updates
 * Full backup and restore: settings, inbounds, Multi-control identity (opt-in), cross-panel cache, subscription templates, and Multi-control client devices
 * **Migrate from 3x-ui in one click:** import `x-ui.db` (v2.9.3–v3.10.2) or an Xray `config.json`; inbounds, clients with their quotas, expiry and traffic, outbounds, balancers, and routing rules are added next to what the panel already has, and a downloadable conversion log lists anything Mihomo cannot do
+* Saved changes apply to the running Mihomo without restarting it: connections of other clients stay up, and you are asked first if a change would drop any. A core that exits on its own is started again
+* Two-factor sign-in with an authenticator app and recovery codes
+* Telegram notifications for clients, sign-ins, certificates, and the core, with a daily summary and an optional encrypted backup
 * Interface in English, Simplified Chinese, Traditional Chinese, Japanese, Russian, Persian, Vietnamese, Spanish, Turkish, Ukrainian, and Brazilian Portuguese
 
 **Inbounds and clients**
 * `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive`, and `hysteria2-realm` listeners
 * TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya, and obfuscation settings
 * Per-client credentials, traffic quotas, expiry, traffic reset schedules, auto-renewal on expiry, and online state; inbound-level limits too
+* Per-client limit on the number of IPs online at the same time
 * Share links, QR codes, inbound import from Mihomo listener YAML, and bulk traffic reset
 
 **Subscriptions**

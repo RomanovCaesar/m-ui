@@ -143,7 +143,7 @@ func TestShadowsocksUsersListenerSkippedWithoutEnabledClients(t *testing.T) {
 	state := defaultState()
 	state.Inbounds = []Inbound{{ID: "ss", Name: "ss-off", Type: "shadowsocks", Listen: "0.0.0.0", Port: 19083, Enabled: true, Cipher: cipher, Password: ss2022Key(t, cipher), Clients: []Client{
 		{Name: "a", Password: ss2022Key(t, cipher), Enabled: false},
-		{Name: "b", Password: ss2022Key(t, cipher), Enabled: true, Total: 10, Traffic: TrafficStats{Up: 10}},
+		{Name: "b", Password: ss2022Key(t, cipher), Enabled: false, Total: 10, Traffic: TrafficStats{Up: 10}},
 	}}}
 	data, err := renderStateConfig(state)
 	if err != nil {

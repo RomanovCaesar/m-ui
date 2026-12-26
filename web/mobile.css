@@ -177,8 +177,8 @@ html body .inbound-popover { max-height: calc(100dvh - 24px); overflow-y: auto; 
   html body .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
 @media (max-width: 480px) {
-  /* Four settings tabs fit without the icons. */
-  html body .settings-tabbar > button > .sf-symbol { display: none; }
+  /* The settings tabs scroll; without the icons most of them are in view. */
+  html body .settings-tabbar:not(.has-liquid-tabbar) > button > .sf-symbol { display: none; }
   html body .settings-tabbar > button { padding-inline: 10px !important; }
 }
 
@@ -266,6 +266,21 @@ html body .back-top { z-index: 55; }
 @media (max-width: 480px) {
   html body :is(.settings-tabbar, .mihomo-tabs, .inbound-status-tabs).has-liquid-tabbar { width: 100%; }
   html body :is(.settings-tabbar, .mihomo-tabs, .inbound-status-tabs).has-liquid-tabbar > button { flex: 1 1 auto !important; }
+}
+/* The number of addresses says "online" by itself; both words do not fit beside four buttons. */
+@media (max-width: 480px) {
+  html body .client-online:has(.client-ips) { gap: 4px; font-size: 0; }
+}
+/* The glass segments cannot scroll: five settings tabs only fit with the icon above the label. */
+@media (max-width: 640px) {
+  html body .settings-tabbar.has-liquid-tabbar { --lt-seg-h: 46px; }
+  html body .settings-tabbar.has-liquid-tabbar > button {
+    flex: 1 1 auto !important; flex-direction: column; justify-content: center; gap: 3px !important;
+    min-width: 0; padding-inline: 4px !important; font-size: 12px; line-height: 1.2;
+  }
+}
+@media (max-width: 480px) {
+  html body .settings-tabbar.has-liquid-tabbar > button { font-size: 10px; letter-spacing: 0; }
 }
 /* Safari paints the page color behind its own controls (the side column of a
  * closed iPhone Duo). The wallpaper is an image, so name a color close to it. */

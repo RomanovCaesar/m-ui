@@ -2,6 +2,7 @@ package app
 
 import (
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -106,7 +107,7 @@ func (a *App) handleBackup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer file.Close()
-		outcome, err := a.importBackup(file, r.FormValue("replaceIdentity") == "1")
+		outcome, err := a.importBackup(file, r.FormValue("replaceIdentity") == "1", r.FormValue("password"))
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 			return
@@ -114,7 +115,7 @@ func (a *App) handleBackup(w http.ResponseWriter, r *http.Request) {
 		for index, warning := range outcome.Warnings {
 			outcome.Warnings[index] = a.tr(warning)
 		}
-		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("备份恢复成功，请按需重启核心"), Data: outcome})
+		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("备份恢复成功"), Data: outcome})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, apiResponse{Message: "method not allowed"})
 	}
@@ -130,19 +131,29 @@ type restoreOutcome struct {
 }
 
 func (a *App) exportBackup(w http.ResponseWriter) {
+	data, err := a.backupArchive()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, apiResponse{Message: a.tr(err.Error())})
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="m-ui-backup-%s.zip"`, time.Now().Format("20060102-150405")))
+	_, _ = w.Write(data)
+}
+
+// backupArchive returns the ZIP of a full backup.
+func (a *App) backupArchive() ([]byte, error) {
 	m := a.manager
 	m.mu.Lock()
 	state := m.state
 	m.mu.Unlock()
 	stateData, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, apiResponse{Message: m.tr(err.Error())})
-		return
+		return nil, err
 	}
 	config, err := m.renderConfig()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, apiResponse{Message: m.tr(err.Error())})
-		return
+		return nil, err
 	}
 	entries := []struct {
 		name string
@@ -195,30 +206,27 @@ func (a *App) exportBackup(w http.ResponseWriter) {
 		"contents":  contents,
 	}, "", "  ")
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, apiResponse{Message: m.tr(err.Error())})
-		return
+		return nil, err
 	}
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="m-ui-backup-%s.zip"`, time.Now().Format("20060102-150405")))
-	archive := zip.NewWriter(w)
+	entries = append(entries, struct {
+		name string
+		data []byte
+	}{name: "manifest.json", data: manifest})
+	var output bytes.Buffer
+	archive := zip.NewWriter(&output)
 	for _, entry := range entries {
 		writer, err := archive.Create(entry.name)
 		if err != nil {
-			_ = archive.Close()
-			return
+			return nil, err
 		}
 		if _, err = writer.Write(entry.data); err != nil {
-			_ = archive.Close()
-			return
+			return nil, err
 		}
 	}
-	manifestFile, err := archive.Create("manifest.json")
-	if err != nil {
-		_ = archive.Close()
-		return
+	if err := archive.Close(); err != nil {
+		return nil, err
 	}
-	_, _ = manifestFile.Write(manifest)
-	_ = archive.Close()
+	return output.Bytes(), nil
 }
 
 // readBackupEntry returns the named ZIP entry, or nil when it is absent. limit
@@ -252,7 +260,7 @@ func readBackupEntry(reader *zip.ReadCloser, name string, limit uint64) ([]byte,
 // importBackup restores a panel backup. Everything is parsed and validated
 // before anything is written, so a forged or corrupt section cannot leave the
 // panel with state.json already replaced and the rest rejected.
-func (a *App) importBackup(source multipart.File, replaceIdentity bool) (restoreOutcome, error) {
+func (a *App) importBackup(source multipart.File, replaceIdentity bool, password string) (restoreOutcome, error) {
 	m := a.manager
 	var outcome restoreOutcome
 	temporary, err := os.CreateTemp(m.dataDir, "restore-*.zip")
@@ -271,6 +279,9 @@ func (a *App) importBackup(source multipart.File, replaceIdentity bool) (restore
 	}
 	if written > maximumBackupInput {
 		return outcome, fmt.Errorf("备份文件超过 32 MB 限制")
+	}
+	if err := decryptBackupFile(temporaryPath, password); err != nil {
+		return outcome, err
 	}
 	reader, err := zip.OpenReader(temporaryPath)
 	if err != nil {
@@ -466,6 +477,7 @@ func (a *App) importBackup(source multipart.File, replaceIdentity bool) (restore
 		}
 	}
 	m.restartVPNGateTasks()
+	m.applySaved()
 	m.mu.Lock()
 	m.addLogLocked("面板数据已从备份恢复")
 	m.mu.Unlock()

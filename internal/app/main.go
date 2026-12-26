@@ -94,6 +94,7 @@ type Settings struct {
 	ExternalTrafficInformEnable bool   `json:"externalTrafficInformEnable"`
 	ExternalTrafficInformURI    string `json:"externalTrafficInformURI"`
 	TimeLocation                string `json:"timeLocation"`
+	IPLimitTrusted              string `json:"ipLimitTrusted,omitempty"` // addresses no IP limit counts
 	Language                    string `json:"language"`
 	// UITheme 是面板、登录页和订阅页的外观：shadcn（默认）、md3 或 liquid。
 	UITheme string `json:"uiTheme"`
@@ -104,6 +105,10 @@ type Settings struct {
 	IPInfoTokenSet bool `json:"ipinfoTokenSet,omitempty"`
 	// 只在请求里出现：勾选时清除已保存的 Token。
 	IPInfoTokenClear bool `json:"ipinfoTokenClear,omitempty"`
+	// TwoFactor and Telegram hold secrets and have endpoints of their own: responses
+	// leave them out and saving the settings does not touch them.
+	TwoFactor *TwoFactor        `json:"twoFactor,omitempty"`
+	Telegram  *TelegramSettings `json:"telegram,omitempty"`
 }
 
 // maskSecrets 清掉响应里不该回显的字段，并保留"是否已设置"的提示。
@@ -111,6 +116,7 @@ func (s Settings) maskSecrets() Settings {
 	s.Password = ""
 	s.IPInfoTokenSet = s.IPInfoToken != ""
 	s.IPInfoToken = ""
+	s.TwoFactor, s.Telegram = nil, nil
 	return s
 }
 
@@ -605,6 +611,9 @@ type Client struct {
 	RenewWeekday int `json:"renewWeekday,omitempty"` // weekly, on this weekday 1-7 (Monday-Sunday)
 	RenewMax     int `json:"renewMax,omitempty"`
 	RenewCount   int `json:"renewCount,omitempty"`
+
+	// LimitIP is how many addresses may be online at once, 0 = unlimited.
+	LimitIP int `json:"limitIp,omitempty"`
 }
 
 type TrafficStats struct {
@@ -635,6 +644,7 @@ type State struct {
 
 type CoreManager struct {
 	mu                 sync.Mutex
+	notifier           *telegramNotifier // nil: no notifications
 	warpMu             sync.Mutex
 	warpClient         *warpClient
 	cmd                *exec.Cmd
@@ -653,8 +663,26 @@ type CoreManager struct {
 	lastStateBackup    time.Time
 	// stateDigest is the SHA-256 of state.json as this process last read or wrote
 	// it, so a save can tell that `m-ui configure` changed the file meanwhile.
-	stateDigest     [sha256.Size]byte
+	stateDigest [sha256.Size]byte
+	// ownsSettings is set in the command line process: what it writes replaces
+	// the settings a running panel saved in the meantime.
+	ownsSettings    bool
 	enforcedClients map[string]bool
+	// applyMu serializes everything that starts the core or changes its
+	// configuration; it is taken before mu. The fields below are guarded by mu.
+	applyMu        sync.Mutex
+	coreWanted     bool // the core should be running
+	coreCrashes    int
+	applied        *appliedConfig // what the running core was told
+	applyScheduled bool
+	applying       bool
+	applyUserEdits bool // the operator saved something that is not applied yet
+	applyPending   *applyPending
+	applyError     string
+	applyFailedAt  time.Time
+	ipSlots        map[string]*ipSlots // inbound ID:client ID
+	ipRulesDirty   bool
+	ipRulesApplied time.Time
 	// External Traffic Inform 攒下的增量，按 3x-ui 的节奏批量上报。
 	externalTrafficInbounds map[string]externalInboundTraffic
 	externalTrafficClients  map[string]externalClientTraffic
@@ -691,6 +719,8 @@ type App struct {
 	// sessions maps each signed-in browser's token to its expiry
 	// (Settings.SessionMaxAge after sign-in).
 	sessions map[string]time.Time
+	// twoFactorSetup is a secret that waits for its first code.
+	twoFactorSetup pendingTwoFactor
 	// Restart Panel 按钮往这里发一下信号，main() 收到后重建 http.Server。
 	// 缓冲 1，且用 select/default 发送，所以 nil 或者没人收都不会阻塞。
 	restart chan struct{}
@@ -742,11 +772,13 @@ func Run(buildVersion string) {
 	// not make the management UI unreachable: keep serving the panel and expose
 	// the actionable error in the runtime log so the operator can fix it and
 	// start the core from the dashboard.
+	manager.notifier = newTelegramNotifier(app)
 	if err := manager.startCore(); err != nil {
 		log.Printf("Mihomo automatic startup failed: %v", err)
 		manager.mu.Lock()
 		manager.addLogLocked("Mihomo 自动启动失败: " + err.Error())
 		manager.mu.Unlock()
+		manager.notify("core", "coreFail", "error", err.Error())
 	}
 	peerContext, stopPeers := context.WithCancel(context.Background())
 	defer stopPeers()
@@ -773,6 +805,7 @@ func Run(buildVersion string) {
 		app.subTemplates = templates
 		go templates.runUpdates(peerContext)
 	}
+	go manager.notifier.run(peerContext)
 	signalCh := make(chan os.Signal, 1)
 	signal.Notify(signalCh, os.Interrupt, syscall.SIGTERM)
 	// 每一轮都从当前设置重建 http.Server，所以点了 Restart Panel 之后新的监听地址、
@@ -1037,6 +1070,8 @@ func (a *App) panelRoutes(serveSubscriptions bool) http.Handler {
 	mux.HandleFunc("/api/auth/login", a.handleLogin)
 	mux.HandleFunc("/api/language", a.auth(a.handleLanguage))
 	mux.HandleFunc("/api/auth/logout", a.handleLogout)
+	mux.HandleFunc("/api/telegram", a.auth(a.handleTelegram))
+	mux.HandleFunc("/api/auth/two-factor", a.auth(a.handleTwoFactor))
 	mux.HandleFunc("/api/auth/credentials", a.auth(a.handleCredentials))
 	mux.HandleFunc("/api/panel/restart", a.auth(a.handlePanelRestart))
 	mux.HandleFunc("/api/state", a.auth(a.handleState))
@@ -1050,6 +1085,7 @@ func (a *App) panelRoutes(serveSubscriptions bool) http.Handler {
 	mux.HandleFunc("/api/mihomo/outbound/parse", a.auth(a.handleMihomoOutboundYAML))
 	mux.HandleFunc("/api/mihomo/outbound/delay", a.auth(a.handleMihomoOutboundDelay))
 	mux.HandleFunc("/api/mihomo/providers", a.auth(a.handleMihomoProviders))
+	mux.HandleFunc("/api/core/apply", a.auth(a.handleCoreApply))
 	mux.HandleFunc("/api/mihomo/groups", a.auth(a.handleMihomoGroups))
 	mux.HandleFunc("/api/mihomo/warp", a.auth(a.handleWarp))
 	mux.HandleFunc("/api/mihomo/warp/", a.auth(a.handleWarp))
@@ -1211,25 +1247,16 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, apiResponse{Message: "method not allowed"})
 		return
 	}
-	var input struct{ Username, Password string }
+	var input struct{ Username, Password, Code string }
 	if err := decodeJSON(r, &input); err != nil {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Message: "invalid request"})
 		return
 	}
-	ip := remoteIP(r)
-	if a.logins.blocked(ip) {
-		writeJSON(w, http.StatusTooManyRequests, apiResponse{Message: a.tr(loginFailMessage)})
+	if err := a.signIn(remoteIP(r), input.Username, input.Password, input.Code); err != nil {
+		needsCode := errors.Is(err, errTwoFactorMissing) || errors.Is(err, errTwoFactorWrong)
+		writeJSON(w, signInStatus(err), apiResponse{Message: a.tr(err.Error()), Data: map[string]bool{"twoFactor": needsCode}})
 		return
 	}
-	a.manager.mu.Lock()
-	valid := input.Username != "" && input.Username == a.manager.state.Settings.Username && verifyPassword(a.manager.state.Settings.Password, input.Password)
-	a.manager.mu.Unlock()
-	if !valid {
-		a.logins.fail(ip)
-		writeJSON(w, http.StatusUnauthorized, apiResponse{Message: a.tr("账号或密码错误")})
-		return
-	}
-	a.logins.succeed(ip)
 	a.upgradePasswordHash(input.Password)
 	// Scoping the cookie to the panel prefix keeps it out of every other path on
 	// the port, and makes changing the prefix invalidate the browser's session.
@@ -1280,6 +1307,7 @@ func (a *App) handleCredentials(w http.ResponseWriter, r *http.Request) {
 		OldPassword string `json:"oldPassword"`
 		NewUsername string `json:"newUsername"`
 		NewPassword string `json:"newPassword"`
+		Code        string `json:"code"`
 	}
 	if err := decodeJSON(r, &input); err != nil {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Message: "invalid request"})
@@ -1288,6 +1316,23 @@ func (a *App) handleCredentials(w http.ResponseWriter, r *http.Request) {
 	input.NewUsername = strings.TrimSpace(input.NewUsername)
 	if input.NewUsername == "" || input.NewPassword == "" {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr("新账号和新密码不能为空")})
+		return
+	}
+	ip := remoteIP(r)
+	if a.logins.blocked(ip) {
+		writeJSON(w, http.StatusTooManyRequests, apiResponse{Message: a.tr(loginFailMessage)})
+		return
+	}
+	a.manager.mu.Lock()
+	known := input.OldUsername == a.manager.state.Settings.Username && verifyPassword(a.manager.state.Settings.Password, input.OldPassword)
+	a.manager.mu.Unlock()
+	if !known {
+		a.logins.fail(ip)
+		writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr("当前账号或密码不正确")})
+		return
+	}
+	if err := a.checkSecondFactor(ip, input.Code); err != nil {
+		writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 		return
 	}
 	if err := a.manager.updateCredentials(input.OldUsername, input.OldPassword, input.NewUsername, input.NewPassword); err != nil {
@@ -1384,7 +1429,8 @@ func (a *App) handleState(w http.ResponseWriter, r *http.Request) {
 	data := map[string]any{
 		"version": appVersion, "state": state, "running": running, "startedAt": started,
 		"logs": translateLogs(logs, a.lang()), "platform": runtime.GOOS, "coreVersion": a.manager.coreVersion(), "system": stats,
-		"panelTLS": map[string]bool{"configured": panelTLSConfigured, "valid": panelTLSValid, "chainIncomplete": panelTLSValid && currentPanelChainStatus().Incomplete},
+		"coreApply": a.coreApplyView(),
+		"panelTLS":  map[string]bool{"configured": panelTLSConfigured, "valid": panelTLSValid, "chainIncomplete": panelTLSValid && currentPanelChainStatus().Incomplete},
 	}
 	if running {
 		if metrics, err := a.manager.coreGet("/traffic"); err == nil {
@@ -1454,6 +1500,7 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 			return
 		}
+		a.manager.applySaved()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("设置已保存")})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, apiResponse{Message: "method not allowed"})
@@ -1498,6 +1545,7 @@ func (a *App) handleInbounds(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 			return
 		}
+		a.manager.applySaved()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("入口已保存")})
 	case http.MethodDelete:
 		id := r.URL.Query().Get("id")
@@ -1505,6 +1553,7 @@ func (a *App) handleInbounds(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 			return
 		}
+		a.manager.applySaved()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("入口已删除")})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, apiResponse{Message: "method not allowed"})
@@ -1815,7 +1864,7 @@ func (m *CoreManager) saveLocked() error {
 // password or certificate never took effect. Only Settings are taken over;
 // configure changes nothing else, and traffic counters in memory are newer.
 func (m *CoreManager) adoptExternalSettingsLocked(path string) {
-	if m.stateDigest == ([sha256.Size]byte{}) {
+	if m.ownsSettings || m.stateDigest == ([sha256.Size]byte{}) {
 		return
 	}
 	current, err := os.ReadFile(path)
@@ -1901,6 +1950,10 @@ func (m *CoreManager) updateSettings(input Settings) error {
 		return err
 	}
 	if err := validateListenAddress(input.APIAddress, "Mihomo API 地址"); err != nil {
+		return err
+	}
+	input.IPLimitTrusted = strings.TrimSpace(input.IPLimitTrusted)
+	if _, err := parseTrustedAddresses(input.IPLimitTrusted); err != nil {
 		return err
 	}
 	input.PanelCertFile = strings.TrimSpace(input.PanelCertFile)
@@ -2040,6 +2093,7 @@ func (m *CoreManager) updateSettings(input Settings) error {
 		input.IPInfoToken = m.state.Settings.IPInfoToken
 	}
 	input.IPInfoTokenClear, input.IPInfoTokenSet = false, false
+	input.TwoFactor, input.Telegram = m.state.Settings.TwoFactor, m.state.Settings.Telegram
 	m.state.Settings = input
 	err = m.saveLocked()
 	m.mu.Unlock()
@@ -2723,6 +2777,17 @@ func (m *CoreManager) renderConfig() ([]byte, error) {
 }
 
 func renderStateConfig(state State) ([]byte, error) {
+	config, err := compileCoreConfig(state)
+	if err != nil {
+		return nil, err
+	}
+	if err = config.finish(nil); err != nil {
+		return nil, err
+	}
+	return config.data, nil
+}
+
+func compileCoreConfig(state State) (*coreConfig, error) {
 	outbounds, err := normalizeMihomoOutbounds(state.Outbounds)
 	if err != nil {
 		return nil, err
@@ -2766,17 +2831,16 @@ func renderStateConfig(state State) ([]byte, error) {
 	listeners := make([]map[string]any, 0, len(state.Inbounds))
 	rendered := make(map[string]bool, len(state.Inbounds))
 	now := time.Now().UnixMilli()
+	refusals := []string{}
 	for _, inbound := range state.Inbounds {
-		if inboundDepleted(inbound, now) {
-			continue
-		}
-		if inboundLocksEveryoneOut(inbound) {
-			continue
-		}
-		listener, err := inboundConfig(inbound)
+		listener, rules, err := renderInbound(inbound, state.Settings.Mode, now)
 		if err != nil {
 			return nil, fmt.Errorf("入口 %s: %w", inbound.Name, err)
 		}
+		if listener == nil {
+			continue
+		}
+		refusals = append(refusals, rules...)
 		if basics.DirectIPVersion != "dual" && listener["proxy"] == "DIRECT" {
 			listener["proxy"] = basicsDirectName
 		}
@@ -2791,11 +2855,7 @@ func renderStateConfig(state State) ([]byte, error) {
 		listeners = append(listeners, listener)
 	}
 	config["listeners"] = listeners
-	data, err := marshalYAML(config)
-	if err != nil {
-		return nil, err
-	}
-	return appendManagedMetadata(data, state.Inbounds), nil
+	return &coreConfig{root: config, rules: refusals, inbounds: state.Inbounds}, nil
 }
 
 func appendManagedMetadata(config []byte, inbounds []Inbound) []byte {
@@ -4612,60 +4672,6 @@ func (m *CoreManager) actualConfig() ([]byte, error) {
 	return m.renderConfig()
 }
 
-func (m *CoreManager) startCore() error {
-	config, err := m.renderConfig()
-	if err != nil {
-		return err
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.runningLocked() {
-		return nil
-	}
-	configPath := filepath.Join(m.dataDir, "config.yaml")
-	if err := os.WriteFile(configPath, config, 0600); err != nil {
-		return err
-	}
-	corePath := strings.TrimSpace(m.state.Settings.CorePath)
-	if corePath == "" {
-		return fmt.Errorf("请先设置 Mihomo 核心路径")
-	}
-	if _, err := os.Stat(corePath); err != nil {
-		return fmt.Errorf("找不到 Mihomo 核心: %s", corePath)
-	}
-	removeStaleProviderCaches(m.dataDir, m.state.ProxyProviders)
-	testCmd := coreCommand(corePath, m.dataDir, config, "-t", "-f", configPath)
-	if output, err := testCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("Mihomo 配置测试失败: %s", hideProviderLinks(strings.TrimSpace(string(output)), m.state.ProxyProviders))
-	}
-	cmd := coreCommand(corePath, m.dataDir, config, "-f", configPath)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
-	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return err
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	m.cmd, m.started = cmd, time.Now()
-	m.addLogLocked("Mihomo 已启动")
-	go m.captureLogs(stdout)
-	go m.captureLogs(stderr)
-	go func() {
-		err := cmd.Wait()
-		m.mu.Lock()
-		if m.cmd == cmd {
-			m.addLogLocked("Mihomo 已退出: " + errorText(err))
-			m.cmd = nil
-		}
-		m.mu.Unlock()
-	}()
-	return nil
-}
-
 func (m *CoreManager) validateConfig() error {
 	if err := m.writeConfig(); err != nil {
 		return err
@@ -4691,35 +4697,6 @@ func (m *CoreManager) validateConfig() error {
 		return fmt.Errorf("Mihomo 配置测试失败: %s", hideProviderLinks(strings.TrimSpace(string(output)), providers))
 	}
 	return nil
-}
-
-func (m *CoreManager) stopCore() error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if !m.runningLocked() {
-		// When systemd stops the service, the core can exit before the panel.
-		if m.trafficUnsaved {
-			_ = m.saveLocked()
-		}
-		return nil
-	}
-	cmd := m.cmd
-	m.cmd = nil
-	if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-		m.cmd = cmd
-		return err
-	}
-	m.addLogLocked("Mihomo 已停止")
-	_ = m.saveLocked()
-	return nil
-}
-
-func (m *CoreManager) restartCore() error {
-	if err := m.stopCore(); err != nil {
-		return err
-	}
-	time.Sleep(150 * time.Millisecond)
-	return m.startCore()
 }
 
 func (m *CoreManager) runningLocked() bool { return m.cmd != nil && m.cmd.ProcessState == nil }
@@ -4815,7 +4792,7 @@ func (m *CoreManager) coreGet(path string) (any, error) {
 
 func (m *CoreManager) coreRequest(method, path string) (any, error) {
 	m.mu.Lock()
-	address, secret := m.state.Settings.APIAddress, m.state.Settings.APISecret
+	address, secret := m.coreAPILocked()
 	m.mu.Unlock()
 	client := &http.Client{Timeout: 700 * time.Millisecond}
 	req, err := http.NewRequest(method, "http://"+address+path, nil)

@@ -31,12 +31,16 @@ Tüm belgeler [m-ui Wiki](https://github.com/RomanovCaesar/m-ui/wiki) sayfasınd
 * MetaCubeX'in resmi sürümlerinden Mihomo sürümü değiştirme, GeoIP / GeoSite / MetaDB güncelleme
 * Tam yedekleme ve geri yükleme: ayarlar, girişler, Multi-control kimliği (isteğe bağlı), paneller arası önbellek, abonelik şablonları ve Multi-control istemci cihazları
 * **3x-ui'den tek tıkla geçiş:** `x-ui.db` (v2.9.3–v3.10.2) veya Xray `config.json` dosyasını içe aktarın; girişler, limit, bitiş tarihi ve trafiğiyle istemciler, çıkışlar, dengeleyiciler ve yönlendirme kuralları panelde zaten olanların yanına eklenir; Mihomo'nun yapamadığı her şey indirilebilir dönüştürme günlüğünde listelenir
+* Kaydedilen değişiklikler çalışan Mihomo'ya yeniden başlatmadan uygulanır: diğer istemcilerin bağlantıları kopmaz, bir değişiklik bağlantı koparacaksa önce sorulur. Kendiliğinden kapanan çekirdek yeniden başlatılır
+* Doğrulama uygulaması ve kurtarma kodlarıyla iki adımlı giriş
+* İstemciler, girişler, sertifikalar ve çekirdek için Telegram bildirimleri, günlük özet ve isteğe bağlı şifreli yedek
 * İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, Japonca, Rusça, Farsça, Vietnamca, İspanyolca, Türkçe, Ukraynaca ve Brezilya Portekizcesi arayüz
 
 **Girişler ve istemciler**
 * `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` ve `hysteria2-realm` dinleyicileri
 * TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya ve gizleme ayarları
 * İstemci başına kimlik bilgileri, trafik kotası, son kullanma tarihi, periyodik sıfırlama, otomatik yenileme ve çevrimiçi durum; giriş düzeyinde sınırlar da var
+* İstemci başına aynı anda çevrimiçi IP sınırı
 * Paylaşım bağlantıları, QR kodları, Mihomo dinleyici YAML'ından giriş içe aktarma ve toplu trafik sıfırlama
 
 **Abonelikler**

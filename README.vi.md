@@ -31,12 +31,16 @@ Tài liệu đầy đủ có tại [m-ui Wiki](https://github.com/RomanovCaesar/
 * Chuyển phiên bản Mihomo từ bản phát hành chính thức của MetaCubeX, cập nhật GeoIP / GeoSite / MetaDB
 * Sao lưu và khôi phục đầy đủ: cài đặt, inbound, danh tính Multi-control (tùy chọn), bộ đệm liên bảng, mẫu đăng ký và thiết bị client của Multi-control
 * **Chuyển từ 3x-ui chỉ bằng một cú nhấp:** nhập `x-ui.db` (v2.9.3–v3.10.2) hoặc `config.json` của Xray; inbound, máy khách cùng hạn mức, ngày hết hạn và lưu lượng, outbound, bộ cân bằng tải và quy tắc định tuyến được thêm vào cạnh những gì bảng điều khiển đang có, còn mọi thứ Mihomo không làm được được liệt kê trong nhật ký chuyển đổi có thể tải về
+* Thay đổi đã lưu được áp dụng ngay cho Mihomo đang chạy, không cần khởi động lại: kết nối của máy khách khác không bị ngắt, và bảng điều khiển sẽ hỏi trước nếu thay đổi làm ngắt kết nối. Lõi thoát đột ngột sẽ tự chạy lại
+* Đăng nhập hai bước với ứng dụng xác thực và mã khôi phục
+* Thông báo Telegram về máy khách, đăng nhập, chứng chỉ và lõi, tổng kết hằng ngày và bản sao lưu mã hóa tùy chọn
 * Giao diện tiếng Anh, tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Nhật, tiếng Nga, tiếng Ba Tư, tiếng Việt, tiếng Tây Ban Nha, tiếng Thổ Nhĩ Kỳ, tiếng Ukraina và tiếng Bồ Đào Nha (Brazil)
 
 **Inbound và client**
 * Các listener `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` và `hysteria2-realm`
 * Cài đặt TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya và che giấu lưu lượng
 * Thông tin xác thực, hạn mức lưu lượng, thời hạn, lịch đặt lại, tự động gia hạn và trạng thái trực tuyến cho từng client; có cả giới hạn ở cấp inbound
+* Giới hạn số IP trực tuyến cùng lúc cho từng máy khách
 * Liên kết chia sẻ, mã QR, nhập inbound từ YAML listener của Mihomo, đặt lại lưu lượng hàng loạt
 
 **Đăng ký**

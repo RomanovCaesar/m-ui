@@ -29,7 +29,8 @@ func (e *coreCallError) Error() string { return e.message }
 // its error messages.
 func (m *CoreManager) coreCall(ctx context.Context, method, path string, body, target any) error {
 	m.mu.Lock()
-	address, secret, running := m.state.Settings.APIAddress, m.state.Settings.APISecret, m.runningLocked()
+	address, secret := m.coreAPILocked()
+	running := m.runningLocked()
 	m.mu.Unlock()
 	if !running {
 		return fmt.Errorf("请先启动 Mihomo，并应用已保存的配置")
@@ -98,7 +99,7 @@ func groupError(err error) error {
 		return err
 	}
 	if failure.status == http.StatusNotFound {
-		return fmt.Errorf("策略组尚未应用到运行中的 Mihomo，请先保存并重启 Mihomo")
+		return fmt.Errorf("策略组尚未应用到运行中的 Mihomo，请先保存并等待应用")
 	}
 	return fmt.Errorf("Mihomo 拒绝了请求: %s", failure.message)
 }
@@ -203,7 +204,7 @@ func (m *CoreManager) selectProxyGroupNode(ctx context.Context, name, node strin
 	}
 	// Mihomo would also pin a node of a url-test group.
 	if group.Type != coreSelectorType {
-		return 0, fmt.Errorf("只有 select 策略组可以手动切换节点；如果刚改过类型，请先保存并重启 Mihomo")
+		return 0, fmt.Errorf("只有 select 策略组可以手动切换节点；如果刚改过类型，请先保存并等待应用")
 	}
 	if !slices.Contains(group.All, node) {
 		return 0, fmt.Errorf("节点已不在策略组里，请重新打开列表")

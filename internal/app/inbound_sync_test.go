@@ -40,7 +40,7 @@ func newSyncPanel(t *testing.T, name string) (*App, *meshTestPanel) {
 	if err = p.configure(name, s.URL); err != nil {
 		t.Fatal(err)
 	}
-	return app, &meshTestPanel{p, s, dir}
+	return app, &meshTestPanel{p, s, dir, app}
 }
 func syncTestInbound(id string, port int) Inbound {
 	return Inbound{ID: id, Name: id, Type: "vless", Listen: "0.0.0.0", Port: port, Enabled: true, UDP: true, Decryption: "none", Clients: []Client{
@@ -446,7 +446,7 @@ func TestInboundSyncBrowserFixture(t *testing.T) {
 		t.Cleanup(func() { server.Close() })
 		go p.run(ctx)
 		apps = append(apps, app)
-		panels = append(panels, &meshTestPanel{p, &httptest.Server{URL: "http://" + address}, dir})
+		panels = append(panels, &meshTestPanel{p, &httptest.Server{URL: "http://" + address}, dir, nil})
 	}
 	connectMeshPanels(t, panels[0], panels[1])
 	connectMeshPanels(t, panels[0], panels[2])

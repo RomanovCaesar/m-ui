@@ -48,13 +48,16 @@ func (l *loginLimiter) recentLocked(ip string, now time.Time) []time.Time {
 	return recent
 }
 
-func (l *loginLimiter) blocked(ip string) bool {
+func (l *loginLimiter) blocked(ip string) bool { return l.count(ip) >= loginMaxFails }
+
+// count returns the recent failures of ip.
+func (l *loginLimiter) count(ip string) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.fails == nil {
-		return false
+		return 0
 	}
-	return len(l.recentLocked(ip, time.Now())) >= loginMaxFails
+	return len(l.recentLocked(ip, time.Now()))
 }
 
 func (l *loginLimiter) fail(ip string) {

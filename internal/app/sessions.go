@@ -77,6 +77,17 @@ func (a *App) endSession(token string) {
 	}
 }
 
+// endOtherSessions signs every browser out but the one with token.
+func (a *App) endOtherSessions(token string) {
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	for other := range a.sessions {
+		if other != token {
+			delete(a.sessions, other)
+		}
+	}
+}
+
 // endAllSessions signs every browser out (credential change).
 func (a *App) endAllSessions() {
 	a.sessionMu.Lock()

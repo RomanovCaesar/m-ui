@@ -31,12 +31,16 @@ La documentación completa está en la [Wiki de m-ui](https://github.com/Romanov
 * Cambio de versión de Mihomo desde las versiones oficiales de MetaCubeX y actualización de GeoIP / GeoSite / MetaDB
 * Copia de seguridad y restauración completas: ajustes, entradas, identidad de Multi-control (opcional), caché entre paneles, plantillas de suscripción y dispositivos cliente de Multi-control
 * **Migración desde 3x-ui con un clic:** importa `x-ui.db` (v2.9.3–v3.10.2) o el `config.json` de Xray; las entradas, los clientes con su límite, caducidad y tráfico, las salidas, los balanceadores y las reglas de enrutamiento se añaden junto a lo que ya tiene el panel, y un registro de conversión descargable enumera lo que Mihomo no puede hacer
+* Los cambios guardados se aplican al Mihomo en marcha sin reiniciarlo: las conexiones de los demás clientes siguen, y si un cambio fuera a cortar alguna, se pregunta antes. Un núcleo que se cierra solo vuelve a iniciarse
+* Verificación en dos pasos con app de autenticación y códigos de recuperación
+* Notificaciones de Telegram sobre clientes, inicios de sesión, certificados y el núcleo, con resumen diario y copia cifrada opcional
 * Interfaz en inglés, chino simplificado, chino tradicional, japonés, ruso, persa, vietnamita, español, turco, ucraniano y portugués de Brasil
 
 **Entradas y clientes**
 * Escuchas `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` y `hysteria2-realm`
 * Ajustes de TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya y ofuscación
 * Credenciales, cuotas de tráfico, caducidad, reinicios periódicos, renovación automática y estado en línea por cliente; también límites por entrada
+* Límite de IP en línea a la vez por cliente
 * Enlaces para compartir, códigos QR, importación de entradas desde el YAML de un listener de Mihomo y reinicio masivo del tráfico
 
 **Suscripciones**

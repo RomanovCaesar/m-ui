@@ -17,6 +17,7 @@ type connectionSample struct {
 	Download    uint64
 	InboundName string
 	InboundUser string
+	Active      time.Time // when it last carried traffic
 }
 
 // externalInboundTraffic 对应 3x-ui 的 xray.Traffic。那个结构体没写 json tag，
@@ -86,6 +87,9 @@ func (m *CoreManager) monitorTraffic() {
 		}
 		m.applyTrafficSnapshot(snapshot)
 		m.enforceClientLimits()
+		m.trackClientIPs(snapshot, time.Now())
+		m.closeShutOut(snapshot)
+		m.retryApply()
 	}
 }
 
@@ -125,13 +129,7 @@ func (m *CoreManager) enforceClientLimits() {
 	running := m.runningLocked()
 	m.mu.Unlock()
 	if newlyDepleted && running {
-		go func() {
-			if err := m.restartCore(); err != nil {
-				m.mu.Lock()
-				m.addLogLocked("应用客户端配额失败: " + err.Error())
-				m.mu.Unlock()
-			}
-		}()
+		m.scheduleApply(false)
 	}
 }
 
@@ -187,10 +185,13 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 			InboundName: stringValue(metadata["inboundName"]),
 			InboundUser: stringValue(metadata["inboundUser"]),
 		}
-		current[id] = sample
-		previous := m.connectionStats[id]
+		previous, known := m.connectionStats[id]
 		uploadDelta := counterDelta(sample.Upload, previous.Upload)
 		downloadDelta := counterDelta(sample.Download, previous.Download)
+		if sample.Active = previous.Active; !known || uploadDelta > 0 || downloadDelta > 0 {
+			sample.Active = now
+		}
+		current[id] = sample
 		if uploadDelta == 0 && downloadDelta == 0 {
 			continue
 		}
@@ -449,12 +450,14 @@ func (a *App) handleClients(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 			return
 		}
+		a.manager.applySaved()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("客户端已保存")})
 	case http.MethodDelete:
 		if err := a.manager.deleteClient(r.URL.Query().Get("inboundId"), r.URL.Query().Get("clientId")); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 			return
 		}
+		a.manager.applySaved()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("客户端已删除")})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, apiResponse{Message: "method not allowed"})
@@ -639,6 +642,7 @@ func (a *App) handleTrafficReset(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, apiResponse{Message: a.tr(err.Error())})
 		return
 	}
+	a.manager.scheduleApply(false)
 	writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("流量统计已重置")})
 }
 

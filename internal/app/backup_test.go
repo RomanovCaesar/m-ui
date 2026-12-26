@@ -126,7 +126,7 @@ func TestBackupRoundTripCarriesPeersAndCrossCache(t *testing.T) {
 	}
 
 	target, _ := backupPanel(t, "Panel Target")
-	outcome, err := target.importBackup(newBackupFile(archive), true)
+	outcome, err := target.importBackup(newBackupFile(archive), true, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestBackupRestoreKeepsLocalIdentityWhenNotReplacing(t *testing.T) {
 	}
 	entries[backupPeerFile] = rewritten
 
-	outcome, err := target.importBackup(newBackupFile(buildBackup(t, entries)), false)
+	outcome, err := target.importBackup(newBackupFile(buildBackup(t, entries)), false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestBackupFormatCompatibility(t *testing.T) {
 		"config.yaml":   []byte("# legacy\n"),
 		"manifest.json": backupManifest(t, 1),
 	})
-	if _, err := target.importBackup(newBackupFile(legacy), false); err != nil {
+	if _, err := target.importBackup(newBackupFile(legacy), false, ""); err != nil {
 		t.Fatalf("format 1 archive rejected: %v", err)
 	}
 	if target.manager.state.Settings.APISecret != "legacy-archive" {
@@ -233,7 +233,7 @@ func TestBackupFormatCompatibility(t *testing.T) {
 		backupStateFile: stateData,
 		"manifest.json": backupManifest(t, backupFormatVersion+1),
 	})
-	_, err = target.importBackup(newBackupFile(future), false)
+	_, err = target.importBackup(newBackupFile(future), false, "")
 	if err == nil || !strings.Contains(err.Error(), "备份版本过新") {
 		t.Fatalf("future format error = %v", err)
 	}
@@ -260,7 +260,7 @@ func TestBackupRejectsForgedIdentityBeforeTouchingState(t *testing.T) {
 	target, _ := backupPanel(t, "Panel Target")
 	before := target.manager.state.Settings.APISecret
 	beforeIdentity := target.peers.exportDisk().Self.ID
-	if _, err := target.importBackup(newBackupFile(buildBackup(t, entries)), true); err == nil {
+	if _, err := target.importBackup(newBackupFile(buildBackup(t, entries)), true, ""); err == nil {
 		t.Fatal("a forged identity was accepted")
 	}
 	if target.manager.state.Settings.APISecret != before {
@@ -280,7 +280,7 @@ func TestBackupWarnsAboutMissingTLSCertificate(t *testing.T) {
 	archive := exportBackupBytes(t, source)
 
 	target, _ := backupPanel(t, "Panel Target")
-	outcome, err := target.importBackup(newBackupFile(archive), false)
+	outcome, err := target.importBackup(newBackupFile(archive), false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestBackupRejectsForgedCrossSubscriptionSource(t *testing.T) {
 	entries[backupCrossFile] = rewritten
 
 	target, _ := backupPanel(t, "Panel Target")
-	if _, err := target.importBackup(newBackupFile(buildBackup(t, entries)), false); err == nil {
+	if _, err := target.importBackup(newBackupFile(buildBackup(t, entries)), false, ""); err == nil {
 		t.Fatal("a forged cross-panel cache entry was accepted")
 	}
 }

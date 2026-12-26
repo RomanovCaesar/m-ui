@@ -55,6 +55,7 @@ func (a *App) handleInboundImport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, apiResponse{Message: a.tr(err.Error())})
 		return
 	}
+	a.manager.applySaved()
 	writeJSON(w, http.StatusOK, apiResponse{OK: true, Message: a.tr("Inbound YAML 已导入"), Data: map[string]int{"count": 1}})
 }
 

@@ -31,12 +31,16 @@
 * 从 MetaCubeX 官方 Release 切换 Mihomo 版本，更新 GeoIP / GeoSite / MetaDB
 * 完整备份与恢复：设置、Inbound、Multi-control 身份（可选恢复）、跨面板缓存、订阅模版和 Multi-control 客户端设备
 * **从 3x-ui 一键迁移：** 导入 `x-ui.db`（v2.9.3–v3.10.2）或 Xray 的 `config.json`，入站、带限额/到期/流量的客户端、出站、负载均衡和路由规则都会加到面板现有内容旁边；Mihomo 做不到的部分写进可下载的转换日志
+* 保存的更改直接应用到运行中的 Mihomo，不用重启：其他客户端不会断线，会断线的更改会先询问；内核意外退出后自动拉起
+* 两步验证登录，支持验证器 App 和恢复码
+* Telegram 通知：客户端、登录、证书和内核事件，每日汇总，以及可选的加密自动备份
 * 界面支持英语、简体中文、繁體中文、日语、俄语、波斯语、越南语、西班牙语、土耳其语、乌克兰语和巴西葡萄牙语
 
 **Inbound 与 Client**
 * 支持 `mixed`、`socks`、`http`、`shadowsocks`、`snell`、`vmess`、`vless`、`trojan`、`hysteria2`、`tuic`、`anytls`、`mieru`、`sudoku`、`shadowquic`、`trusttunnel`、`naive` 和 `hysteria2-realm` 监听
 * TLS、Reality、ShadowTLS、RestTLS、TLSMirror、JLS、Trojan SS、XHTTP、mKCP、Mekya 和混淆设置
 * 每个 Client 的凭据、流量配额、到期时间、流量重置周期、到期自动续期和在线状态；Inbound 也可设置总量和到期
+* 可限制每个 Client 同时在线的 IP 数
 * 分享链接、二维码、通过 Mihomo listener YAML 导入 Inbound、批量重置流量
 
 **订阅**

@@ -396,7 +396,7 @@ func (m *CoreManager) receiveSyncedInbounds(sender string, items []Inbound) []in
 			next = candidate
 			changed = true
 			result.Status = status
-			result.Message = "已保存，重启目标 Mihomo 后生效"
+			result.Message = "已保存，目标面板会自动应用"
 		}
 		results = append(results, result)
 	}

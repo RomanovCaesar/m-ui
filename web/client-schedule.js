@@ -1,4 +1,4 @@
-/* 客户端的周期流量重置与到期自动续期（3x-ui 3.7+ 同款）
+/* 客户端的 IP 数限制、周期流量重置与到期自动续期（3x-ui 3.7+ 同款）
  *
  * 添加/编辑客户端窗口和入站表单里的内联客户端编辑器共用这里的字段。
  * clientScheduleMarkup(client) 生成字段，bindClientSchedule(root, client, rerender)
@@ -15,7 +15,8 @@
     const period = client.trafficReset || 'never';
     const mode = renewMode(client);
     const count = Number(client.renewCount) || 0;
-    let html = `<div class="field"><label>${esc(muiT('sched.trafficReset'))}</label><select data-schedule-field="trafficReset">${periods.map(value => option(value, muiT('common.' + value), value === period)).join('')}</select></div>`;
+    let html = `<div class="field"><label title="${esc(muiT('iplimit.hint'))}">${esc(muiT('iplimit.label'))}</label><div><input type="number" min="0" max="1000" data-schedule-field="limitIp" value="${Number(client.limitIp) || 0}"><p class="field-hint">${esc(muiT('iplimit.hint'))}</p></div></div>`;
+    html += `<div class="field"><label>${esc(muiT('sched.trafficReset'))}</label><select data-schedule-field="trafficReset">${periods.map(value => option(value, muiT('common.' + value), value === period)).join('')}</select></div>`;
     if (period === 'monthly') {
       html += `<div class="field"><label>${esc(muiT('sched.resetDay'))}</label><input type="number" min="1" max="31" data-schedule-field="trafficResetDay" value="${Number(client.trafficResetDay) || 1}"></div>`;
     }
@@ -52,7 +53,7 @@
           if (control.value === 'off') client.renewMax = 0;
           rerender();
         } else {
-          const limits = {trafficResetDay: [1, 31], renewDays: [1, 3650], renewDay: [1, 31], renewWeekday: [1, 7], renewMax: [0, 100000]}[field];
+          const limits = {trafficResetDay: [1, 31], renewDays: [1, 3650], renewDay: [1, 31], renewWeekday: [1, 7], renewMax: [0, 100000], limitIp: [0, 1000]}[field];
           client[field] = Math.min(limits[1], Math.max(limits[0], Math.round(Number(control.value)) || limits[0]));
         }
       };
@@ -68,5 +69,6 @@
     renewDay: Number(client.renewDay) || 0,
     renewWeekday: Number(client.renewWeekday) || 0,
     renewMax: Number(client.renewMax) || 0,
+    limitIp: Number(client.limitIp) || 0,
   });
 })();

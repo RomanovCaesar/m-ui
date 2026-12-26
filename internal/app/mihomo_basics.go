@@ -301,6 +301,7 @@ func (a *App) handleMihomoOutboundDelay(w http.ResponseWriter, r *http.Request) 
 	state := a.manager.state
 	basics := effectiveMihomoBasics(state)
 	running := a.manager.runningLocked()
+	coreAPI, coreSecret := a.manager.coreAPILocked()
 	a.manager.mu.Unlock()
 	valid := input.Name == "DIRECT"
 	for _, item := range state.Outbounds {
@@ -319,12 +320,12 @@ func (a *App) handleMihomoOutboundDelay(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), 7*time.Second)
 	defer cancel()
 	query := url.Values{"url": {basics.OutboundTestURL}, "timeout": {"5000"}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+state.Settings.APIAddress+"/proxies/"+url.PathEscape(input.Name)+"/delay?"+query.Encode(), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+coreAPI+"/proxies/"+url.PathEscape(input.Name)+"/delay?"+query.Encode(), nil)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
 		return
 	}
-	request.Header.Set("Authorization", "Bearer "+state.Settings.APISecret)
+	request.Header.Set("Authorization", "Bearer "+coreSecret)
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, apiResponse{Message: a.tr("Outbound 延迟测试失败: " + err.Error())})

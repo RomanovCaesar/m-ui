@@ -35,6 +35,9 @@ func samplePanelLogLines() []string {
 		fmt.Sprintf("VPNGate 槽位 %d 禁用网卡 %s 失败，继续尝试删除: %v", 0, "vpn_vpn0", "exit status 1"),
 		fmt.Sprintf("VPNGate 槽位 %d 清理失败: %v", 1, "exit status 1"),
 		fmt.Sprintf("VPNGate 槽位 %d: %v", 2, "dial timeout"),
+		"应用配置失败: 端口 443, 8443 无法监听，可能已被其他程序占用",
+		"配置已热加载，未改动的入站不受影响",
+		fmt.Sprintf("Mihomo 意外退出，%d 秒后自动重新启动", 15),
 		fmt.Sprintf("VPNGate 槽位 %d 已连接 %s [%s]", 3, "203.0.113.7:443", "JP NTT"),
 	}
 	for i := range lines {

@@ -686,7 +686,8 @@ b{color:#fff}
 <h1>{{.Title}}</h1><p>{{.Text}}</p>
 {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
 {{if not .LoggedIn}}<input name="username" autocomplete="username" placeholder="{{.UserLabel}}" required>
-<input name="password" type="password" autocomplete="current-password" placeholder="{{.PassLabel}}" required>{{end}}
+<input name="password" type="password" autocomplete="current-password" placeholder="{{.PassLabel}}" required>
+{{if .CodeLabel}}<input name="code" inputmode="text" autocomplete="one-time-code" maxlength="16" placeholder="{{.CodeLabel}}" required>{{end}}{{end}}
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <div class="row"><button class="no" name="decision" value="deny">{{.Deny}}</button><button class="ok" name="decision" value="allow">{{.Allow}}</button></div>
 </form></body></html>`))
@@ -748,6 +749,7 @@ func (a *App) handleClientAuthorize(w http.ResponseWriter, r *http.Request) {
 			"LoggedIn":  loggedIn,
 			"UserLabel": a.tr("管理员账号"),
 			"PassLabel": a.tr("密码"),
+			"CodeLabel": "",
 			"Allow":     a.tr("授权"),
 			"Deny":      a.tr("拒绝"),
 			"Error":     message,
@@ -755,6 +757,8 @@ func (a *App) handleClientAuthorize(w http.ResponseWriter, r *http.Request) {
 		}
 		if loggedIn {
 			data["CSRF"] = a.clientAuthorizeCSRF(r, req)
+		} else if a.manager.twoFactorEnabled() {
+			data["CodeLabel"] = a.tr("两步验证码或恢复码")
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(status)
@@ -789,19 +793,10 @@ func (a *App) handleClientAuthorize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		if a.logins.blocked(ip) {
-			render(http.StatusTooManyRequests, a.tr(loginFailMessage))
+		if err := a.signIn(ip, r.PostForm.Get("username"), r.PostForm.Get("password"), r.PostForm.Get("code")); err != nil {
+			render(signInStatus(err), a.tr(err.Error()))
 			return
 		}
-		a.manager.mu.Lock()
-		valid := r.PostForm.Get("username") == a.manager.state.Settings.Username && verifyPassword(a.manager.state.Settings.Password, r.PostForm.Get("password"))
-		a.manager.mu.Unlock()
-		if !valid {
-			a.logins.fail(ip)
-			render(http.StatusUnauthorized, a.tr("账号或密码错误"))
-			return
-		}
-		a.logins.succeed(ip)
 	}
 	code, err := randomURLToken(32)
 	if err != nil {

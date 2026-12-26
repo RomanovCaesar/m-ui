@@ -319,7 +319,18 @@ func TestXUIDatabaseImportV2(t *testing.T) {
 		t.Fatalf("user rule missing: %+v", m.state.RoutingRules)
 	}
 	if !strings.Contains(result.Log, "limitIp") {
-		t.Fatal("the dropped IP limit is not reported")
+		t.Fatal("the IP limit is not reported")
+	}
+	limited := 0
+	for _, inbound := range m.state.Inbounds {
+		for _, client := range inbound.Clients {
+			if client.LimitIP == 2 {
+				limited++
+			}
+		}
+	}
+	if limited == 0 {
+		t.Fatal("the IP limit was not imported")
 	}
 }
 

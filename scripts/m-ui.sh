@@ -328,6 +328,12 @@ reset_credentials() {
     info "$(tf show_pass "$password")"
 }
 
+disable_two_factor() {
+    require_root
+    run_configure --disable-2fa >/dev/null
+    info "$(t twofa_off)"
+}
+
 reset_path() {
     require_root
     local path; path="$(random_alnum 16)"
@@ -369,6 +375,7 @@ show_usage() {
         "m-ui logs|clear-logs" "$(t u_logs)" \
         "m-ui settings|configure|set-port" "$(t u_settings)" \
         "m-ui reset-credentials|reset-path" "$(t u_reset)" \
+        "m-ui disable-2fa" "$(t m_16)" \
         "m-ui enable|disable" "$(t u_boot)" \
         "m-ui install|update|update-menu" "$(t u_update)" \
         "m-ui ssl <subcommand>" "$(t u_ssl)" \
@@ -381,14 +388,14 @@ show_menu() {
     local menu_choice=""
     local i
     echo -e "${blue}$(t menu_title)${plain}"
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 0; do
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 0; do
         printf '  %2d. %s\n' "$i" "$(t "m_${i}")"
     done
     read -rp "$(t p_select)" menu_choice
     case "$menu_choice" in
         1) start;; 2) stop;; 3) restart;; 4) status;; 5) logs;; 6) settings;;
         7) configure;; 8) reset_credentials;; 9) reset_path;; 10) enable;; 11) disable;;
-        12) update;; 13) uninstall;; 14) ssl;; 15) clear_logs;; 0) exit 0;; *) warn "$(t invalid_choice)";;
+        12) update;; 13) uninstall;; 14) ssl;; 15) clear_logs;; 16) disable_two_factor;; 0) exit 0;; *) warn "$(t invalid_choice)";;
     esac
 }
 
@@ -545,6 +552,8 @@ lang_en() {
     M m_13 "Uninstall"
     M m_14 "TLS certificates"
     M m_15 "Clear logs"
+    M m_16 "Turn off two-factor sign-in"
+    M twofa_off "Two-factor sign-in is off"
     M m_0 "Exit"
     M p_select "Select: "
     M unknown_cmd "unknown command: %s"
@@ -650,6 +659,8 @@ lang_zh_CN() {
     M m_13 "卸载"
     M m_14 "TLS 证书管理"
     M m_15 "清除日志"
+    M m_16 "关闭两步验证"
+    M twofa_off "两步验证已关闭"
     M m_0 "退出"
     M p_select "请选择："
     M unknown_cmd "未知命令：%s"
@@ -755,6 +766,8 @@ lang_zh_TW() {
     M m_13 "解除安裝"
     M m_14 "TLS 憑證管理"
     M m_15 "清除日誌"
+    M m_16 "關閉兩步驟驗證"
+    M twofa_off "兩步驟驗證已關閉"
     M m_0 "離開"
     M p_select "請選擇："
     M unknown_cmd "未知指令：%s"
@@ -860,6 +873,8 @@ lang_ja() {
     M m_13 "アンインストール"
     M m_14 "TLS 証明書"
     M m_15 "ログを消去"
+    M m_16 "2 段階認証を無効にする"
+    M twofa_off "2 段階認証を無効にしました"
     M m_0 "終了"
     M p_select "選択: "
     M unknown_cmd "不明なコマンド: %s"
@@ -965,6 +980,8 @@ lang_ru() {
     M m_13 "Удалить"
     M m_14 "TLS-сертификаты"
     M m_15 "Очистить журналы"
+    M m_16 "Выключить двухфакторный вход"
+    M twofa_off "Двухфакторный вход выключен"
     M m_0 "Выход"
     M p_select "Выберите: "
     M unknown_cmd "неизвестная команда: %s"
@@ -1070,6 +1087,8 @@ lang_uk() {
     M m_13 "Видалити"
     M m_14 "TLS-сертифікати"
     M m_15 "Очистити журнали"
+    M m_16 "Вимкнути двофакторний вхід"
+    M twofa_off "Двофакторний вхід вимкнено"
     M m_0 "Вихід"
     M p_select "Виберіть: "
     M unknown_cmd "невідома команда: %s"
@@ -1175,6 +1194,8 @@ lang_es() {
     M m_13 "Desinstalar"
     M m_14 "Certificados TLS"
     M m_15 "Borrar registros"
+    M m_16 "Desactivar la verificación en dos pasos"
+    M twofa_off "Verificación en dos pasos desactivada"
     M m_0 "Salir"
     M p_select "Selecciona: "
     M unknown_cmd "comando desconocido: %s"
@@ -1280,6 +1301,8 @@ lang_pt_BR() {
     M m_13 "Desinstalar"
     M m_14 "Certificados TLS"
     M m_15 "Apagar logs"
+    M m_16 "Desativar a verificação em duas etapas"
+    M twofa_off "Verificação em duas etapas desativada"
     M m_0 "Sair"
     M p_select "Selecione: "
     M unknown_cmd "comando desconhecido: %s"
@@ -1385,6 +1408,8 @@ lang_vi() {
     M m_13 "Gỡ cài đặt"
     M m_14 "Chứng chỉ TLS"
     M m_15 "Xóa nhật ký"
+    M m_16 "Tắt xác thực hai bước"
+    M twofa_off "Đã tắt xác thực hai bước"
     M m_0 "Thoát"
     M p_select "Chọn: "
     M unknown_cmd "lệnh không xác định: %s"
@@ -1490,6 +1515,8 @@ lang_tr() {
     M m_13 "Kaldır"
     M m_14 "TLS sertifikaları"
     M m_15 "Günlükleri temizle"
+    M m_16 "İki adımlı doğrulamayı kapat"
+    M twofa_off "İki adımlı doğrulama kapatıldı"
     M m_0 "Çıkış"
     M p_select "Seçin: "
     M unknown_cmd "bilinmeyen komut: %s"
@@ -1595,6 +1622,8 @@ lang_fa() {
     M m_13 "حذف"
     M m_14 "گواهی‌های TLS"
     M m_15 "پاک کردن لاگ‌ها"
+    M m_16 "خاموش کردن ورود دومرحله‌ای"
+    M twofa_off "ورود دومرحله‌ای خاموش شد"
     M m_0 "خروج"
     M p_select "انتخاب: "
     M unknown_cmd "دستور ناشناخته: %s"
@@ -1637,6 +1666,7 @@ case "$command" in
     settings|check-config) settings "$@";; version) version "$@";;
     install) install_cmd "$@";; update) update "$@";; update-menu) update_menu "$@";;
     ssl|cert) ssl "$@";; configure) configure "$@";; set-port|port) set_port "$@";;
+    disable-2fa) disable_two_factor;;
     reset-credentials|reset-user) reset_credentials "$@";; reset-path|reset-web-path) reset_path "$@";;
     uninstall) uninstall "$@";; help|-h|--help) show_usage;; menu) show_menu;;
     *) die "$(tf unknown_cmd "$command")";;

@@ -62,6 +62,7 @@ func (a *App) handleXrayImport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error()), Data: result})
 		return
 	}
+	a.manager.applySaved()
 	writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: result})
 }
 
@@ -326,9 +327,10 @@ func (m *CoreManager) importXray(input xrayImportSource, language string) (xrayI
 				client.Traffic.AllTimeDown = from.AllTime - from.Up
 			}
 			client.Notes = from.Comment
+			client.LimitIP = min(max(from.LimitIP, 0), ipLimitMax)
 			if from.LimitIP > 0 && !limitIPNoted {
 				limitIPNoted = true
-				log.warn("per-client IP limits (limitIp) are not supported by m-ui and were dropped")
+				log.info("per-client IP limits (limitIp) are kept; m-ui counts addresses per inbound")
 			}
 			if xrayImportSchedule(client, from) {
 				log.info("%s: %s keeps its traffic reset / renewal schedule", name, from.Email)
@@ -544,7 +546,7 @@ func (m *CoreManager) importXray(input xrayImportSource, language string) (xrayI
 	log.info("inbounds: %d imported, %d skipped; clients: %d", result.Inbounds, result.InboundsSkipped, result.Clients)
 	log.info("outbounds: %d proxies and %d groups imported, %d skipped", result.Outbounds, result.Groups, result.OutboundsSkipped)
 	log.info("routing rules: %d imported, %d skipped", result.Rules, result.RulesSkipped)
-	log.info("restart Mihomo to apply the imported configuration")
+	log.info("the imported configuration is applied to the running Mihomo automatically")
 	result.Warnings = log.warnings
 	for _, line := range log.lines {
 		if strings.HasPrefix(line, "  ! ") && len(result.Highlights) < 8 {

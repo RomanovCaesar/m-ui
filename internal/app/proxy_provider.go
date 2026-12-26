@@ -366,7 +366,7 @@ func (m *CoreManager) providerCoreRequest(ctx context.Context, method, path stri
 		return err
 	}
 	if failure.status == http.StatusNotFound {
-		return fmt.Errorf("订阅源尚未应用到运行中的 Mihomo，请先保存并重启 Mihomo")
+		return fmt.Errorf("订阅源尚未应用到运行中的 Mihomo，请先保存并等待应用")
 	}
 	return fmt.Errorf("订阅源更新失败: %s", failure.message)
 }

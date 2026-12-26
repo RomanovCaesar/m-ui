@@ -270,6 +270,7 @@ func (a *App) serveInboundSyncPeer(w http.ResponseWriter, r *http.Request) {
 			}
 			results := a.manager.receiveSyncedInbounds(message.Sender.ID, items)
 			a.peers.mu.Unlock()
+			a.manager.applySaved()
 			resultData, _ = json.Marshal(results)
 		} else {
 			inbounds, tokens, err := a.crossPanelPullInbounds()

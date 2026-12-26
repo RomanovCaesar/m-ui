@@ -713,7 +713,7 @@ fi
 echo
 echo "Management commands:"
 echo "  m-ui start | stop | restart | status | logs | settings | configure"
-echo "  m-ui update | update-menu | ssl | reset-credentials | reset-path | uninstall"
+echo "  m-ui update | update-menu | ssl | reset-credentials | reset-path | disable-2fa | uninstall"
 # A TLS mode given on the command line is part of what was asked for; report it
 # after the credentials have been shown.
 if [[ $tls_failed -eq 1 && -n "$ssl_requested" ]]; then exit 1; fi

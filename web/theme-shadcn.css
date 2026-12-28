@@ -263,6 +263,8 @@ html[data-ui-theme="shadcn"] body .swift-picker-selection:focus-visible {
   border-color: var(--sc-ring) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc-ring) 50%, transparent) !important;
 }
+/* The frame belongs to the tag box around it. */
+html[data-ui-theme="shadcn"] body .basics-tags input[data-basics-list] { border: 0 !important; box-shadow: none !important; }
 html[data-ui-theme="shadcn"] body :is(input, textarea)::placeholder { color: var(--sc-muted-fg) !important; }
 html[data-ui-theme="shadcn"] body .swift-picker-menu,
 html[data-ui-theme="shadcn"] body :is(.general-menu, .inbound-menu, .inbound-popover, .auto-refresh-menu, .username-suggestion-menu, .theme-options) {

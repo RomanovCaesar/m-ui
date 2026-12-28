@@ -162,6 +162,7 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 	globalUploadDelta := counterDelta(coreUpload, m.coreUploadSample)
 	globalDownloadDelta := counterDelta(coreDownload, m.coreDownloadSample)
 	m.coreUploadSample, m.coreDownloadSample = coreUpload, coreDownload
+	m.recordSpeedLocked(globalUploadDelta, globalDownloadDelta, now)
 	if globalUploadDelta > 0 || globalDownloadDelta > 0 {
 		m.state.Traffic.Up += globalUploadDelta
 		m.state.Traffic.Down += globalDownloadDelta

@@ -53,16 +53,18 @@ Tüm belgeler [m-ui Wiki](https://github.com/RomanovCaesar/m-ui/wiki) sayfasınd
 * Kullanıcı başına abonelik belirteci ve isteğe bağlı ayrı abonelik portu
 
 **Mihomo Ayarları**
-* Basics: yönlendirme modu, doğrudan bağlantılar için IP sürümü, IPv6, eşzamanlı TCP, istatistikler, günlükler ve temel yönlendirme
+* Basics: yönlendirme modu, doğrudan bağlantılar için IP sürümü, IPv6, eşzamanlı TCP, istatistikler, günlükler, temel yönlendirme, DNS ve alan adı algılama (sniffing)
 * Çıkışlar (Snell, WireGuard ve OpenVPN dahil) ve politika grupları; form, yerel YAML ve bağlantı dönüştürme ile
 * Abonelik kaynakları: sunucunun çıkışları bir abonelik bağlantısındaki düğümleri kullanabilir; `select` gruplarının düğümü panelden değiştirilir
 * Yukarıdan aşağıya değerlendirilen yönlendirme kuralları, `AND` kuralları dahil
+* Kural kümeleri: hazır alan adı ve IP listelerine göre yönlendirme; sık kullanılan listeler dahil, otomatik güncelleme
 * Cloudflare WARP çıkışları ve ülke ile operatöre göre VPNGate ev interneti çıkışları
 
 **Multi-control**
 * Ana düğümü olmayan, imzalı kimlikler kullanan P2P panel ağı
 * Güvenilen paneller arasında şifreli giriş eşitleme
 * Paneller arası abonelik birleştirme
+* Eşleştirilmiş tüm panellerin özeti: sürüm, yük, hız, bugünkü trafik ve çevrimiçi istemciler
 * İstemci cihazlar: [Clash Caesar](https://github.com/RomanovCaesar/clash-caesar) ağ dosyasını içe aktarır, panel yönetici hesabıyla bir kez oturum açar; ardından tüm panelleri görür ve erişebildiği herhangi bir panel üzerinden her panelin veya birleşik aboneliği alır
 
 ## Ekran görüntüleri

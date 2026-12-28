@@ -125,6 +125,8 @@ func (m *CoreManager) launchCore(config *coreConfig) error {
 		return nil
 	}
 	removeStaleProviderCaches(m.dataDir, m.state.ProxyProviders)
+	removeStaleRuleSets(m.dataDir, m.state.RuleSets)
+	seedProviderFiles(m.dataDir, config.root)
 	cmd := coreCommand(strings.TrimSpace(m.state.Settings.CorePath), m.dataDir, config.data, "-f", filepath.Join(m.dataDir, "config.yaml"))
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -401,6 +403,7 @@ func (m *CoreManager) deferApply(plan reloadPlan) bool {
 // reloadCore sends the configuration itself: config.yaml may be rewritten by a
 // save at any moment.
 func (m *CoreManager) reloadCore(config *coreConfig) error {
+	seedProviderFiles(m.dataDir, config.root)
 	ctx, cancel := context.WithTimeout(context.Background(), reloadTimeout)
 	defer cancel()
 	return m.coreCall(ctx, http.MethodPut, "/configs", map[string]string{"payload": string(config.data)}, nil)

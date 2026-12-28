@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -295,22 +296,24 @@ func (a *App) serveInboundSyncPeer(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(reply)
 }
 
-func (a *App) syncWireExchange(ctx context.Context, node PeerNode, message inboundSyncWire) (inboundSyncWire, error) {
-	var reply inboundSyncWire
+var errSyncWireConnect = errors.New("连接中断或超时；结果可能未返回，请检查目标后重试（重复同步会合并）")
+
+// syncWirePost signs message and sends it to a trusted panel.
+func (a *App) syncWirePost(ctx context.Context, node PeerNode, path string, message *inboundSyncWire) (*http.Response, error) {
 	a.peers.mu.Lock()
 	known, trusted := a.peers.disk.Peers[node.ID]
 	trusted = trusted && !a.peers.disk.Blocked[node.ID] && known.PublicKey == node.PublicKey
 	a.peers.mu.Unlock()
 	if !trusted {
-		return reply, fmt.Errorf("目标面板已断开，同步已停止")
+		return nil, fmt.Errorf("目标面板已断开，同步已停止")
 	}
-	if err := a.peers.signSyncWire(&message); err != nil {
-		return reply, err
+	if err := a.peers.signSyncWire(message); err != nil {
+		return nil, err
 	}
 	data, _ := json.Marshal(message)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, node.Endpoint+inboundSyncWirePath, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, node.Endpoint+path, bytes.NewReader(data))
 	if err != nil {
-		return reply, err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	// Retain TLS validation, no proxies, and no redirects from the mesh client.
@@ -318,7 +321,16 @@ func (a *App) syncWireExchange(ctx context.Context, node PeerNode, message inbou
 	client.Timeout = 25 * time.Second
 	response, err := client.Do(req)
 	if err != nil {
-		return reply, fmt.Errorf("连接中断或超时；结果可能未返回，请检查目标后重试（重复同步会合并）")
+		return nil, errSyncWireConnect
+	}
+	return response, nil
+}
+
+func (a *App) syncWireExchange(ctx context.Context, node PeerNode, message inboundSyncWire) (inboundSyncWire, error) {
+	var reply inboundSyncWire
+	response, err := a.syncWirePost(ctx, node, inboundSyncWirePath, &message)
+	if err != nil {
+		return reply, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode == 404 {
@@ -327,7 +339,7 @@ func (a *App) syncWireExchange(ctx context.Context, node PeerNode, message inbou
 	if response.StatusCode != 200 {
 		return reply, fmt.Errorf("目标拒绝同步 (HTTP %d)，请检查联机状态和版本", response.StatusCode)
 	}
-	data, err = io.ReadAll(io.LimitReader(response.Body, inboundSyncWireLimit+1))
+	data, err := io.ReadAll(io.LimitReader(response.Body, inboundSyncWireLimit+1))
 	if err != nil || len(data) > inboundSyncWireLimit || json.Unmarshal(data, &reply) != nil {
 		return reply, fmt.Errorf("目标同步响应无效，请检查目标面板结果")
 	}

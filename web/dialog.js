@@ -47,6 +47,7 @@
         field = document.createElement('input');
         field.className = 'mui-dialog-input';
         field.type = input.type || 'text';
+        if (input.type === 'url') field.dir = 'ltr';
         if (input.type === 'password') field.autocomplete = 'current-password';
         field.value = input.value ?? '';
         field.spellcheck = false;

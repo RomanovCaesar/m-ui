@@ -419,3 +419,9 @@ body.dark .mihomo-tab:hover{background:rgba(255,255,255,.05)}
   .mihomo-field.full{grid-column:auto}
 }
 
+
+.basics-dns-test{display:flex;gap:8px}
+.basics-dns-test input{flex:1;min-width:0;height:var(--ctl);padding:4px 12px;border:1px solid var(--stroke);border-radius:var(--radius-sm);background:var(--surface-subtle);color:var(--text);font-size:13px}
+.basics-dns-test input:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft);outline:0}
+#basics-dns-result{display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
+#basics-dns-result[hidden],.mihomo-field [hidden]{display:none}

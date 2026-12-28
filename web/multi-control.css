@@ -78,3 +78,34 @@
   .mc-peer-table td,.mc-peer-table th{padding:12px}
 }
 
+
+/* ---- Overview of paired panels ---- */
+.mc-status.warn{border-color:var(--tag-orange-border);background:var(--tag-orange-bg);color:var(--tag-orange-color)}
+.mc-status.bad{border-color:var(--tag-red-border);background:var(--tag-red-bg);color:var(--tag-red-color)}
+.po-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:14px;margin:12px 0 16px}
+.po-card{
+  display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;
+  border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-subtle);
+}
+.po-card header{display:flex;align-items:center;gap:8px;min-width:0}
+.po-card header strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-strong);font-size:15px}
+.po-card header .mc-status{flex:none}
+.po-versions{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--muted);font-size:12px;line-height:20px}
+.po-versions .mc-status{padding:0 7px;font-size:11px;line-height:16px}
+.po-meters{display:grid;gap:8px}
+.po-meter{display:grid;grid-template-columns:56px 1fr 38px;align-items:center;gap:10px;color:var(--muted);font-size:12px}
+.po-meter i{display:block;height:6px;border-radius:3px;background:var(--gauge-trail);overflow:hidden}
+.po-meter b{display:block;height:100%;border-radius:3px;background:var(--teal);transition:width .4s var(--ease)}
+.po-meter.warn b{background:var(--orange)}
+.po-meter.bad b{background:var(--danger)}
+.po-meter bdi{color:var(--text-strong);text-align:end;font-variant-numeric:tabular-nums}
+.po-facts{display:grid;gap:6px;margin:0;font-size:12px}
+.po-facts div{display:flex;justify-content:space-between;gap:12px}
+.po-facts dt{color:var(--muted)}
+.po-facts dd{margin:0;color:var(--text-strong);text-align:end;font-variant-numeric:tabular-nums}
+.po-facts .sf-symbol{width:11px;height:11px;margin-inline:3px 2px;vertical-align:-1px;color:var(--muted)}
+.po-reason{margin:0;flex:1;color:var(--muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.po-reason small{display:block;margin-top:4px;font-size:12px}
+.po-card footer{display:flex;gap:8px;align-items:center;margin-top:auto}
+.po-card footer .outline-btn{flex:1;justify-content:center}
+.po-grid>.mc-note{align-self:center;margin:0}

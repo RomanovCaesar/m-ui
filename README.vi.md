@@ -53,16 +53,18 @@ Tài liệu đầy đủ có tại [m-ui Wiki](https://github.com/RomanovCaesar/
 * Token đăng ký riêng cho từng người dùng và cổng đăng ký riêng (tùy chọn)
 
 **Cài đặt Mihomo**
-* Basics: chế độ định tuyến, phiên bản IP cho kết nối trực tiếp, IPv6, TCP đồng thời, thống kê, nhật ký và định tuyến cơ bản
+* Basics: chế độ định tuyến, phiên bản IP cho kết nối trực tiếp, IPv6, TCP đồng thời, thống kê, nhật ký, định tuyến cơ bản, DNS và nhận diện tên miền (sniffing)
 * Outbound (gồm Snell, WireGuard và OpenVPN) và nhóm chính sách, với biểu mẫu, YAML gốc và chuyển đổi liên kết
 * Nguồn đăng ký: outbound của máy chủ có thể dùng các nút trong một liên kết đăng ký; đổi nút của nhóm `select` ngay trong bảng điều khiển
 * Quy tắc định tuyến được xét từ trên xuống dưới, kể cả quy tắc `AND`
+* Bộ quy tắc: định tuyến theo danh sách tên miền và IP có sẵn, kèm các danh sách thông dụng và tự động cập nhật
 * Outbound Cloudflare WARP và lối ra IP dân dụng VPNGate theo quốc gia và nhà mạng
 
 **Multi-control**
 * Mạng P2P giữa các bảng điều khiển, không có nút chủ, dùng danh tính có chữ ký
 * Đồng bộ inbound được mã hóa giữa các bảng điều khiển tin cậy
 * Gộp đăng ký từ nhiều bảng điều khiển
+* Tổng quan mọi bảng điều khiển đã ghép nối: phiên bản, tải, tốc độ, lưu lượng hôm nay và số máy khách trực tuyến
 * Thiết bị khách: [Clash Caesar](https://github.com/RomanovCaesar/clash-caesar) nhập tệp mạng, đăng nhập một lần bằng tài khoản quản trị panel, sau đó xem được mọi panel và lấy subscription của từng panel hoặc subscription hợp nhất qua bất kỳ panel nào kết nối được
 
 ## Ảnh chụp màn hình

@@ -109,7 +109,7 @@ func redactState(state State, scope string) State {
 	state.Settings.APISecret = ""
 	if scope != apiTokenFull {
 		state.Inbounds = redactInbounds(state.Inbounds)
-		state.Outbounds, state.ProxyProviders = nil, nil // other servers' credentials
+		state.Outbounds, state.ProxyProviders, state.RuleSets = nil, nil, nil // credentials and private links
 	}
 	return state
 }

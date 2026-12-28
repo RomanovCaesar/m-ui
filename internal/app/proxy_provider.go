@@ -261,7 +261,7 @@ func hideLinks(line string) string {
 // hideProviderLinks removes subscription links from a line of Mihomo's log.
 // Lines about providers lose the path of every link, since a redirect may lead
 // to another address with the token still in it.
-func hideProviderLinks(line string, providers []MihomoProvider) string {
+func hideProviderLinks(line string, providers []MihomoProvider, sets ...MihomoRuleSet) string {
 	if !strings.Contains(line, "://") {
 		return line
 	}
@@ -272,6 +272,9 @@ func hideProviderLinks(line string, providers []MihomoProvider) string {
 		if strings.Contains(line, item.URL) {
 			line = strings.ReplaceAll(line, item.URL, hideLinks(item.URL))
 		}
+	}
+	for _, item := range sets {
+		line = strings.ReplaceAll(line, item.URL, hideLinks(item.URL))
 	}
 	return line
 }
@@ -337,7 +340,11 @@ func (c coreProviders) status(name string) proxyProviderStatus {
 	if !exists {
 		return result
 	}
-	result.Loaded, result.Nodes = true, len(provider.Proxies)
+	result.Loaded = true
+	if isPlaceholder(provider.UpdatedAt) {
+		return result
+	}
+	result.Nodes = len(provider.Proxies)
 	if provider.UpdatedAt.Year() > 1970 {
 		result.UpdatedAt = provider.UpdatedAt
 	}

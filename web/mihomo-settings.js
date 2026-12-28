@@ -1,18 +1,19 @@
 (() => {
   const proxyTypes=[['direct','Direct'],['ss','Shadowsocks'],['snell','Snell'],['socks5','SOCKS5'],['http','HTTP / HTTPS'],['vmess','VMess'],['vless','VLESS'],['trojan','Trojan'],['hysteria2','Hysteria2'],['tuic','TUIC'],['naive','Naive'],['wireguard','WireGuard'],['openvpn','OpenVPN']];
   const groupTypes=[['select','Select'],['url-test','URL Test'],['fallback','Fallback'],['load-balance','Load Balance']];
-  const ruleTypes=['DOMAIN','DOMAIN-SUFFIX','DOMAIN-KEYWORD','DOMAIN-WILDCARD','DOMAIN-REGEX','GEOSITE','IP-CIDR','IP-CIDR6','IP-SUFFIX','IP-ASN','GEOIP','SRC-GEOIP','SRC-IP-ASN','SRC-IP-CIDR','SRC-IP-SUFFIX','DST-PORT','SRC-PORT','IN-PORT','IN-TYPE','IN-USER','IN-NAME','REMATCH-NAME','PROCESS-PATH','PROCESS-PATH-WILDCARD','PROCESS-PATH-REGEX','PROCESS-NAME','PROCESS-NAME-WILDCARD','PROCESS-NAME-REGEX','UID','NETWORK','DSCP','AND','MATCH'];
+  const ruleTypes=['DOMAIN','DOMAIN-SUFFIX','DOMAIN-KEYWORD','DOMAIN-WILDCARD','DOMAIN-REGEX','GEOSITE','RULE-SET','IP-CIDR','IP-CIDR6','IP-SUFFIX','IP-ASN','GEOIP','SRC-GEOIP','SRC-IP-ASN','SRC-IP-CIDR','SRC-IP-SUFFIX','DST-PORT','SRC-PORT','IN-PORT','IN-TYPE','IN-USER','IN-NAME','REMATCH-NAME','PROCESS-PATH','PROCESS-PATH-WILDCARD','PROCESS-PATH-REGEX','PROCESS-NAME','PROCESS-NAME-WILDCARD','PROCESS-NAME-REGEX','UID','NETWORK','DSCP','AND','MATCH'];
   const builtins=['DIRECT','REJECT','REJECT-DROP','PASS','PASS-RULE','COMPATIBLE','GLOBAL'];
   const groupBuiltins=['DIRECT','REJECT','REJECT-DROP','COMPATIBLE'];
   const defaultTestURL='https://www.gstatic.com/generate_204';
-  const defaultBasics=()=>({mode:'rule',directIpVersion:'dual',ipv6:true,tcpConcurrent:false,unifiedDelay:false,outboundTestUrl:defaultTestURL,trafficSampleSeconds:1,trafficSaveSeconds:5,outboundUploadStatistics:false,outboundDownloadStatistics:false,logLevel:'info',logBufferSize:300,maskLogAddress:false,blockIps:[],blockDomains:[],ipv4Domains:[],warpDomains:[]});
+  const defaultBasics=()=>({mode:'rule',directIpVersion:'dual',ipv6:true,tcpConcurrent:false,unifiedDelay:false,outboundTestUrl:defaultTestURL,trafficSampleSeconds:1,trafficSaveSeconds:5,outboundUploadStatistics:false,outboundDownloadStatistics:false,logLevel:'info',logBufferSize:300,maskLogAddress:false,blockIps:[],blockDomains:[],ipv4Domains:[],warpDomains:[],dnsEnabled:false,dnsServers:[],dnsBootstrap:[],dnsPolicies:[],sniffEnabled:false,sniffSkipDomains:[]});
   const delayResults=new Map();
   let warpData=null,warpBusy=false;
+  const ruleSets=muiRuleSets({draft:()=>draft,markDirty:()=>markDirty(),freshID:prefix=>freshID(prefix),addRule:rule=>insertRule(rule),targetOptions:name=>targetOptions(name),visible:()=>currentTab==='routing'});
   const clone=value=>JSON.parse(JSON.stringify(value??null));
   const root=$('#mihomo-settings-root');
   if(!root)return;
 
-  let draft={outbounds:[],routingRules:[],proxyProviders:[],basics:defaultBasics()},dirty=false,currentTab='basics',editingOutbound='',editingRule='',outboundMode='form',outboundBusy=false,editingOriginal=null;
+  let draft={outbounds:[],routingRules:[],proxyProviders:[],ruleSets:[],basics:defaultBasics()},dirty=false,currentTab='basics',editingOutbound='',editingRule='',outboundMode='form',outboundBusy=false,editingOriginal=null;
   let outboundFormChanged=false,outboundYAMLCached=false;
 
   function freshID(prefix){return prefix+'-'+crypto.randomUUID().replaceAll('-','').slice(0,12);}
@@ -22,7 +23,7 @@
   function syncFromState(){
     if(dirty)return;
     const state=app.state?.state||{};
-    draft={outbounds:clone(state.outbounds||[])||[],routingRules:clone(state.routingRules||[])||[],proxyProviders:clone(state.proxyProviders||[])||[],basics:{...defaultBasics(),...clone(state.mihomoBasics||{}),mode:state.settings?.mode||'rule',logLevel:state.settings?.logLevel||'info'}};
+    draft={outbounds:clone(state.outbounds||[])||[],routingRules:clone(state.routingRules||[])||[],proxyProviders:clone(state.proxyProviders||[])||[],ruleSets:clone(state.ruleSets||[])||[],basics:{...defaultBasics(),...clone(state.mihomoBasics||{}),mode:state.settings?.mode||'rule',logLevel:state.settings?.logLevel||'info'}};
     fillBasicsForm();
     ensureFinalMatch();
     render();
@@ -41,7 +42,7 @@
   }
   function render(){
     renderWarpRouting();
-    if(currentTab==='basics')renderBasicsIndicators();else if(currentTab==='routing')renderRules();else{renderOutbounds();renderProviders();refreshProviders();refreshGroups();}
+    if(currentTab==='basics')renderBasicsIndicators();else if(currentTab==='routing'){renderRules();ruleSets.render();ruleSets.refresh();}else{renderOutbounds();renderProviders();refreshProviders();refreshGroups();}
     syncButtons();
   }
   function outboundAddress(item){
@@ -92,6 +93,7 @@
     }
     for(const rule of draft.routingRules)if(rule.target===name)result.push(muiT('mh.depRule',{type:rule.type}));
     for(const item of draft.proxyProviders)if(item.proxy===name)result.push(muiT('pp.member',{name:item.name}));
+    for(const item of draft.ruleSets)if(item.proxy===name)result.push(muiT('rs.member',{name:item.name}));
     if(currentWarpOutbound()?.name===name&&(draft.basics.warpDomains||[]).length)result.push('Basics / WARP Routing');
     return result;
   }
@@ -166,7 +168,7 @@
     </div><div id="outbound-import-error" role="alert" hidden></div></div><footer class="modal-footer"><button type="button" class="outline-btn" data-mihomo-close data-i18n="common.cancel">Cancel</button><button type="submit" class="primary-btn" id="outbound-apply" data-i18n="mh.applyToDraft">Apply to Draft</button></footer></form></section>`;
     document.body.appendChild(outboundModal);
 
-    const ruleModal=document.createElement('div');ruleModal.className='modal-backdrop';ruleModal.id='mihomo-rule-modal';ruleModal.innerHTML=`<section class="modal-panel mihomo-modal" role="dialog" aria-modal="true" aria-labelledby="mihomo-rule-title"><header class="modal-titlebar"><span id="mihomo-rule-title">Add Routing Rule</span><button type="button" class="modal-close" data-mihomo-close>${SF('close')}</button></header><form id="mihomo-rule-form"><div class="modal-content"><div class="mihomo-form-note" data-i18n="mh.ruleNote">Mihomo 从上到下匹配规则；首个命中的规则决定 Outbound。MATCH 固定作为最后兜底。</div><div class="mihomo-form-grid"><input name="id" type="hidden"><label class="mihomo-field"><span>Rule Type</span><select name="type">${ruleTypes.map(type=>`<option value="${type}">${type}</option>`).join('')}</select></label><label class="mihomo-field"><span>Outbound</span><select name="target"></select></label><label class="mihomo-field full" id="mihomo-rule-payload-field"><span>Payload</span><input name="payload" required><small id="mihomo-rule-hint"></small></label><div class="mihomo-field full" id="mihomo-no-resolve-field"><label class="mihomo-check" data-i18n-multi="mh.noResolveLabel"><input name="noResolve" type="checkbox">no-resolve（匹配目标 IP 时不触发 DNS 解析）</label></div></div></div><footer class="modal-footer"><button type="button" class="outline-btn" data-mihomo-close data-i18n="common.cancel">Cancel</button><button type="submit" class="primary-btn" data-i18n="mh.applyToDraft">Apply to Draft</button></footer></form></section>`;
+    const ruleModal=document.createElement('div');ruleModal.className='modal-backdrop';ruleModal.id='mihomo-rule-modal';ruleModal.innerHTML=`<section class="modal-panel mihomo-modal" role="dialog" aria-modal="true" aria-labelledby="mihomo-rule-title"><header class="modal-titlebar"><span id="mihomo-rule-title">Add Routing Rule</span><button type="button" class="modal-close" data-mihomo-close>${SF('close')}</button></header><form id="mihomo-rule-form"><div class="modal-content"><div class="mihomo-form-note" data-i18n="mh.ruleNote">Mihomo 从上到下匹配规则；首个命中的规则决定 Outbound。MATCH 固定作为最后兜底。</div><div class="mihomo-form-grid"><input name="id" type="hidden"><label class="mihomo-field"><span>Rule Type</span><select name="type">${ruleTypes.map(type=>`<option value="${type}">${type}</option>`).join('')}</select></label><label class="mihomo-field"><span>Outbound</span><select name="target"></select></label><label class="mihomo-field full" id="mihomo-rule-payload-field"><span>Payload</span><input name="payload" required><select name="ruleSet" hidden></select><small id="mihomo-rule-hint"></small></label><div class="mihomo-field full" id="mihomo-no-resolve-field"><label class="mihomo-check" data-i18n-multi="mh.noResolveLabel"><input name="noResolve" type="checkbox">no-resolve（匹配目标 IP 时不触发 DNS 解析）</label></div></div></div><footer class="modal-footer"><button type="button" class="outline-btn" data-mihomo-close data-i18n="common.cancel">Cancel</button><button type="submit" class="primary-btn" data-i18n="mh.applyToDraft">Apply to Draft</button></footer></form></section>`;
     document.body.appendChild(ruleModal);
     $$('[data-mihomo-close]').forEach(button=>button.onclick=()=>closeModal(button.closest('.modal-backdrop')));
     for(const modal of [outboundModal,ruleModal])modal.onclick=event=>{if(event.target===modal)closeModal(modal);};
@@ -313,8 +315,8 @@
       setYAML(response.yaml);
     }catch(error){showImportError(error.message);}finally{setImportBusy(false);}
   }
-  function renameReferences(items,rules,oldName,newName,providers){
-    for(const provider of providers||[])if(provider.proxy===oldName)provider.proxy=newName;
+  function renameReferences(items,rules,oldName,newName,sources){
+    for(const source of sources||[])if(source.proxy===oldName)source.proxy=newName;
     for(const candidate of items){
       candidate.proxies=(candidate.proxies||[]).map(name=>name===oldName?newName:name);
       if(candidate.defaultSelected===oldName)candidate.defaultSelected=newName;
@@ -340,7 +342,7 @@
       if(index>=0){
         const previous=next.outbounds[index],item=response.outbounds[0];item.id=editingOutbound;
         next.outbounds[index]=item;
-        if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name,next.proxyProviders);
+        if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name,[...next.proxyProviders,...next.ruleSets]);
       }else next.outbounds.push(...response.outbounds);
       draft=next;closeModal($('#mihomo-outbound-modal'));markDirty();
     }catch(error){showImportError(error.message);}finally{setImportBusy(false);}
@@ -528,6 +530,7 @@
     if(type==='AND')return muiT('mh.hintAnd');
     if(type.startsWith('DOMAIN'))return muiT(type==='DOMAIN'?'mh.hintDomainFull':'mh.hintDomain');
     if(type==='GEOSITE')return muiT('mh.hintGeosite');
+    if(type==='RULE-SET')return muiT(draft.ruleSets.length?'rs.hint':'rs.hintNone');
     if(type.includes('CIDR'))return muiT('mh.hintCidr');
     if(type.includes('PORT'))return muiT('mh.hintPort');
     if(type==='NETWORK')return muiT('mh.hintNetwork');
@@ -540,19 +543,20 @@
   function openRuleModal(id=''){
     ensureModals();editingRule=id;
     const form=$('#mihomo-rule-form'),item=draft.routingRules.find(rule=>rule.id===id)||{id:'',type:'DOMAIN-SUFFIX',payload:'',target:'DIRECT',noResolve:false};
-    form.reset();form.elements.id.value=item.id||'';form.elements.type.value=item.type;form.elements.payload.value=item.payload||'';form.elements.target.innerHTML=targetOptions(item.target||'DIRECT');form.elements.target.value=item.target||'DIRECT';form.elements.noResolve.checked=!!item.noResolve;syncRuleForm();
-    $('#mihomo-rule-title').textContent=muiT(id?'mh.editRule':'mh.addRule');openModal('mihomo-rule-modal');(item.type==='MATCH'?form.elements.target:form.elements.payload).focus();
+    form.reset();form.elements.id.value=item.id||'';form.elements.type.value=item.type;form.elements.payload.value=item.payload||'';form.elements.target.innerHTML=targetOptions(item.target||'DIRECT');form.elements.target.value=item.target||'DIRECT';form.elements.noResolve.checked=!!item.noResolve;form.elements.ruleSet.innerHTML=draft.ruleSets.map(set=>`<option value="${esc(set.name)}">${esc(set.name)}</option>`).join('');if(item.type==='RULE-SET')form.elements.ruleSet.value=item.payload;syncRuleForm();
+    $('#mihomo-rule-title').textContent=muiT(id?'mh.editRule':'mh.addRule');openModal('mihomo-rule-modal');(item.type==='MATCH'?form.elements.target:item.type==='RULE-SET'?form.elements.ruleSet:form.elements.payload).focus();
   }
   function syncRuleForm(){
-    const form=$('#mihomo-rule-form'),type=form.elements.type.value,isMatch=type==='MATCH',noResolve=['GEOIP','IP-ASN','IP-CIDR','IP-CIDR6','IP-SUFFIX'].includes(type);
-    $('#mihomo-rule-payload-field').hidden=isMatch;form.elements.payload.required=!isMatch;$('#mihomo-no-resolve-field').hidden=!noResolve;if(!noResolve)form.elements.noResolve.checked=false;$('#mihomo-rule-hint').textContent=rulePayloadHint(type);
+    const form=$('#mihomo-rule-form'),type=form.elements.type.value,isMatch=type==='MATCH',isSet=type==='RULE-SET',noResolve=['GEOIP','IP-ASN','IP-CIDR','IP-CIDR6','IP-SUFFIX','RULE-SET'].includes(type);
+    $('#mihomo-rule-payload-field').hidden=isMatch;form.elements.payload.required=!isMatch&&!isSet;form.elements.payload.hidden=isSet;form.elements.ruleSet.hidden=!isSet;form.elements.ruleSet.required=isSet;$('#mihomo-no-resolve-field').hidden=!noResolve;if(!noResolve)form.elements.noResolve.checked=false;$('#mihomo-rule-hint').textContent=rulePayloadHint(type);
   }
+  function insertRule(item){const matchIndex=draft.routingRules.findIndex(rule=>rule.type==='MATCH');draft.routingRules.splice(matchIndex<0?draft.routingRules.length:matchIndex,0,item);}
   function saveRuleDraft(event){
-    event.preventDefault();const form=event.currentTarget,type=form.elements.type.value,item={id:form.elements.id.value||freshID('rule'),type,payload:type==='MATCH'?'':form.elements.payload.value.trim(),target:form.elements.target.value,noResolve:type==='MATCH'?false:form.elements.noResolve.checked};
+    event.preventDefault();const form=event.currentTarget,type=form.elements.type.value,item={id:form.elements.id.value||freshID('rule'),type,payload:type==='MATCH'?'':type==='RULE-SET'?form.elements.ruleSet.value:form.elements.payload.value.trim(),target:form.elements.target.value,noResolve:type==='MATCH'?false:form.elements.noResolve.checked};
     if(type!=='MATCH'&&!item.payload){toast(muiT('mh.payloadRequired',{type}),true);return;}
     const duplicateMatch=draft.routingRules.some(rule=>rule.type==='MATCH'&&rule.id!==item.id);if(type==='MATCH'&&duplicateMatch){toast(muiT('mh.singleMatch'),true);return;}
     const index=draft.routingRules.findIndex(rule=>rule.id===item.id);
-    if(index>=0)draft.routingRules[index]=item;else{const matchIndex=draft.routingRules.findIndex(rule=>rule.type==='MATCH');draft.routingRules.splice(matchIndex<0?draft.routingRules.length:matchIndex,0,item);}
+    if(index>=0)draft.routingRules[index]=item;else insertRule(item);
     const match=draft.routingRules.find(rule=>rule.type==='MATCH');draft.routingRules=draft.routingRules.filter(rule=>rule.type!=='MATCH');if(match)draft.routingRules.push(match);else ensureFinalMatch();
     closeModal($('#mihomo-rule-modal'));markDirty();
   }
@@ -597,10 +601,21 @@
       field.onkeydown=event=>{if(event.key==='Enter'||event.key===','){event.preventDefault();commitBasicsTags(field);}};
       field.onblur=()=>commitBasicsTags(field);
     }
+    $('#basics-dns-test').onclick=testDNS;
+    $('#basics-dns-test-name').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();testDNS();}};
     $('#basics-reset').onclick=async()=>{
       if(!await muiConfirm(muiT('mh.confirmResetBasics'),{danger:true}))return;
       draft.basics=defaultBasics();for(const field of $$('[data-basics-list]'))field.value='';fillBasicsForm();markDirty();
     };
+  }
+  async function testDNS(){
+    const box=$('#basics-dns-result'),button=$('#basics-dns-test'),name=$('#basics-dns-test-name').value.trim();if(!name)return;
+    button.disabled=true;box.hidden=true;
+    try{
+      const result=await api('/api/mihomo/dns-test',{method:'POST',body:JSON.stringify({name})});
+      box.className='';box.textContent=result.addresses.join(', ')+' · '+result.milliseconds+' ms';
+    }catch(error){box.className='vpngate-status-error';box.textContent=error.message;}
+    finally{button.disabled=false;box.hidden=false;}
   }
   async function testOutbound(button){
     const name=button.dataset.testOutbound;
@@ -818,7 +833,7 @@
     try{
       const item=clone(await api('/api/mihomo/vpngate/outbound',{method:'POST',body:JSON.stringify(config)})),next=clone(draft),editing=vpngateEditingId?next.outbounds.findIndex(candidate=>candidate.id===vpngateEditingId):-1;
       item.id=editing>=0?vpngateEditingId:freshID('vpngate');
-      if(editing>=0){const previous=next.outbounds[editing];next.outbounds[editing]=item;if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name,next.proxyProviders);}else next.outbounds.push(item);
+      if(editing>=0){const previous=next.outbounds[editing];next.outbounds[editing]=item;if(previous.name!==item.name)renameReferences(next.outbounds,next.routingRules,previous.name,item.name,[...next.proxyProviders,...next.ruleSets]);}else next.outbounds.push(item);
       draft=next;markDirty();vpngateEditingId='';form.dataset.originalSlot='';closeModal($('#vpngate-modal'));
     }catch(error){showVPNGateError(error.message);}finally{vpngateBusy=false;renderVPNGateModal();}
   }
@@ -885,10 +900,11 @@
   async function saveSettings(){
     for(const field of $$('[data-basics-list]'))commitBasicsTags(field);
     const button=$('#mihomo-save');button.disabled=true;
+    if(ruleSets.downloading())toast(muiT('rs.downloading'));
     try{
       const response=await api('/api/mihomo/settings',{method:'PUT',body:JSON.stringify(draft)});
       dirty=false;root.classList.remove('mihomo-dirty');
-      if(app.state?.state){app.state.state.outbounds=clone(draft.outbounds);app.state.state.routingRules=clone(draft.routingRules);app.state.state.proxyProviders=clone(draft.proxyProviders);app.state.state.mihomoBasics=clone(draft.basics);app.state.state.settings.mode=draft.basics.mode;app.state.state.settings.logLevel=draft.basics.logLevel;}
+      if(app.state?.state){app.state.state.outbounds=clone(draft.outbounds);app.state.state.routingRules=clone(draft.routingRules);app.state.state.proxyProviders=clone(draft.proxyProviders);app.state.state.ruleSets=clone(draft.ruleSets);app.state.state.mihomoBasics=clone(draft.basics);app.state.state.settings.mode=draft.basics.mode;app.state.state.settings.logLevel=draft.basics.logLevel;}
       toast(response.message||muiT('mh.settingsSaved'));await refresh();
     }catch(error){toast(error.message,true);}finally{syncButtons();}
   }
@@ -898,6 +914,7 @@
   $('#mihomo-add-outbound').onclick=()=>openOutboundModal();
   $('#mihomo-add-provider').onclick=()=>openProviderModal();
   $('#mihomo-add-rule').onclick=()=>openRuleModal();
+  $('#mihomo-add-ruleset').onclick=()=>ruleSets.open();
   $('#mihomo-warp').onclick=openWarpModal;
   $('#mihomo-vpngate').onclick=()=>openVPNGateModal();
   $('#basics-warp').onclick=openWarpModal;
@@ -915,6 +932,7 @@
     if($('#mihomo-rule-modal')?.classList.contains('open')){$('#mihomo-rule-title').textContent=muiT(editingRule?'mh.editRule':'mh.addRule');syncRuleForm();}
     if($('#mihomo-group-modal')?.classList.contains('open'))renderGroupModal();
     if($('#mihomo-provider-modal')?.classList.contains('open'))$('#mihomo-provider-title').textContent=muiT(editingProvider?'pp.edit':'pp.add');
+    ruleSets.retitle();
     if($('#warp-modal')?.classList.contains('open'))renderWarpModal();
     if($('#vpngate-modal')?.classList.contains('open'))renderVPNGateModal();
   });

@@ -36,12 +36,19 @@ type MihomoBasics struct {
 	BlockDomains               []string `json:"blockDomains"`
 	IPv4Domains                []string `json:"ipv4Domains"`
 	WarpDomains                []string `json:"warpDomains"`
+	DNSEnabled                 bool     `json:"dnsEnabled"`
+	DNSServers                 []string `json:"dnsServers"`
+	DNSBootstrap               []string `json:"dnsBootstrap"` // resolves the names of DNS servers
+	DNSPolicies                []string `json:"dnsPolicies"`  // "domain=server"
+	SniffEnabled               bool     `json:"sniffEnabled"`
+	SniffSkipDomains           []string `json:"sniffSkipDomains"`
 }
 
 func defaultMihomoBasics() MihomoBasics {
 	return MihomoBasics{Mode: "rule", DirectIPVersion: "dual", IPv6: true, OutboundTestURL: defaultMihomoTestURL,
 		TrafficSampleSeconds: 1, TrafficSaveSeconds: 5, LogLevel: "info", LogBufferSize: 300,
-		BlockIPs: []string{}, BlockDomains: []string{}, IPv4Domains: []string{}, WarpDomains: []string{}}
+		BlockIPs: []string{}, BlockDomains: []string{}, IPv4Domains: []string{}, WarpDomains: []string{},
+		DNSServers: []string{}, DNSBootstrap: []string{}, DNSPolicies: []string{}, SniffSkipDomains: []string{}}
 }
 
 func effectiveMihomoBasics(state State) MihomoBasics {
@@ -113,7 +120,7 @@ func normalizeMihomoBasics(input MihomoBasics) (MihomoBasics, error) {
 	if err != nil {
 		return input, fmt.Errorf("WARP Routing: %w", err)
 	}
-	return input, nil
+	return input, normalizeMihomoDNS(&input)
 }
 
 func normalizeBasicsList(input []string, ips bool) ([]string, error) {

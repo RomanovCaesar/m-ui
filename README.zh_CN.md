@@ -53,16 +53,18 @@
 * 每个用户独立的订阅 token，可选独立订阅端口
 
 **Mihomo 设置**
-* Basics：运行模式、直连 IP 版本、IPv6、TCP 并发、统计、日志和基础分流
+* Basics：运行模式、直连 IP 版本、IPv6、TCP 并发、统计、日志、基础分流、DNS 和域名嗅探
 * Outbounds（包括 Snell、WireGuard、OpenVPN）和策略组，支持表单、原生 YAML 和分享链接转换
 * 订阅源：服务器出站可以使用订阅链接里的节点；`select` 策略组可以在面板里切换节点
 * 自上而下匹配的路由规则，支持 `AND` 组合规则
+* 规则集：按别人维护好的域名和 IP 列表分流，内置常用列表，自动更新
 * Cloudflare WARP 出站，以及按国家和运营商选择的 VPNGate 家宽出口
 
 **Multi-control**
 * 无主节点的 P2P 面板网络，使用签名身份
 * 在可信面板之间加密同步 Inbound
 * 跨面板订阅聚合
+* 面板总览：查看所有已配对面板的版本、负载、网速、今日流量和在线客户端数
 * 客户端设备：[Clash Caesar](https://github.com/RomanovCaesar/clash-caesar) 导入插件文件、用面板管理员账号登录一次，即可查看网络里所有面板的在线情况，并通过任意一个能连上的面板拉取各面板订阅或融合订阅
 
 ## 截图

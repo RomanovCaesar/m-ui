@@ -53,16 +53,18 @@ La documentación completa está en la [Wiki de m-ui](https://github.com/Romanov
 * Token de suscripción por usuario y puerto de suscripción dedicado opcional
 
 **Ajustes de Mihomo**
-* Basics: modo de enrutamiento, versión de IP para conexiones directas, IPv6, TCP concurrente, estadísticas, registros y enrutamiento básico
+* Basics: modo de enrutamiento, versión de IP para conexiones directas, IPv6, TCP concurrente, estadísticas, registros, enrutamiento básico, DNS y detección de dominios (sniffing)
 * Salidas (incluidas Snell, WireGuard y OpenVPN) y grupos de políticas, con formulario, YAML nativo y conversión de enlaces
 * Fuentes de suscripción: las salidas del servidor pueden usar los nodos de un enlace de suscripción; el nodo de los grupos `select` se cambia desde el panel
 * Reglas de enrutamiento evaluadas de arriba abajo, incluidas reglas `AND`
+* Conjuntos de reglas: enrutamiento por listas mantenidas de dominios e IP, con listas habituales incluidas y actualización automática
 * Salidas de Cloudflare WARP y salidas residenciales de VPNGate por país y proveedor
 
 **Multi-control**
 * Red P2P de paneles sin nodo maestro y con identidades firmadas
 * Sincronización cifrada de entradas entre paneles de confianza
 * Agregación de suscripciones entre paneles
+* Resumen de todos los paneles emparejados: versión, carga, velocidad, tráfico de hoy y clientes en línea
 * Dispositivos cliente: [Clash Caesar](https://github.com/RomanovCaesar/clash-caesar) importa el archivo de red, inicia sesión una vez con la cuenta de administrador del panel y luego ve todos los paneles y obtiene la suscripción de cualquier panel o la combinada a través de cualquier panel alcanzable
 
 ## Capturas de pantalla

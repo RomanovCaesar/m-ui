@@ -846,6 +846,10 @@ func (a *App) withPeerNetwork(next http.Handler) http.Handler {
 			a.serveInboundSyncPeer(w, r)
 			return
 		}
+		if r.URL.Path == peerStatusWirePath {
+			a.servePeerStatus(w, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, clientWireBase) {
 			a.serveClientWire(w, r)
 			return
@@ -886,12 +890,21 @@ func (a *App) handleMultiControl(w http.ResponseWriter, r *http.Request) {
 		Scheme   string `json:"scheme"`
 		Token    string `json:"token"`
 		ID       string `json:"id"`
+		// ShareStatus lets paired panels see the state of this one.
+		ShareStatus *bool `json:"shareStatus"`
 	}
 	var err error
 	switch {
 	case action == "" && r.Method == http.MethodGet:
 		writeJSON(w, 200, apiResponse{OK: true, Data: a.trPeerView(p.view())})
 		return
+	case action == "/overview" && r.Method == http.MethodGet:
+		a.handlePeerOverview(w, r)
+		return
+	case action == "/share-status" && r.Method == http.MethodPut:
+		if err = decodeJSON(r, &input); err == nil && input.ShareStatus != nil {
+			err = a.manager.setPeerStatusHidden(!*input.ShareStatus)
+		}
 	case action == "/token" && r.Method == http.MethodGet:
 		p.mu.Lock()
 		token := p.disk.Token

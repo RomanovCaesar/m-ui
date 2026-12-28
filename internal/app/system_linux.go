@@ -23,7 +23,7 @@ var (
 )
 
 func collectPlatformStats(dataDir string) SystemStats {
-	stats := SystemStats{CPUPercent: linuxCPUPercent(), CPUSpeedMHz: cpuSpeedMHz()}
+	stats := SystemStats{CPUPercent: cpuLoad.read(time.Now(), linuxCPUPercent), CPUSpeedMHz: cpuSpeedMHz()}
 	if file, err := os.Open("/proc/meminfo"); err == nil {
 		values := map[string]uint64{}
 		scanner := bufio.NewScanner(file)

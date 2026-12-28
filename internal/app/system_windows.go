@@ -50,7 +50,7 @@ type windowsMemoryStatus struct {
 
 func collectPlatformStats(dataDir string) SystemStats {
 	stats := SystemStats{}
-	stats.CPUPercent = windowsCPUPercent()
+	stats.CPUPercent = cpuLoad.read(time.Now(), windowsCPUPercent)
 	stats.CPUSpeedMHz = cpuSpeedMHz()
 	var memory windowsMemoryStatus
 	memory.Length = uint32(unsafe.Sizeof(memory))

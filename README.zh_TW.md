@@ -53,16 +53,18 @@
 * 每個使用者獨立的訂閱 token，可選獨立訂閱連接埠
 
 **Mihomo 設定**
-* Basics：執行模式、直連 IP 版本、IPv6、TCP 並行、統計、日誌和基礎分流
+* Basics：執行模式、直連 IP 版本、IPv6、TCP 並行、統計、日誌、基礎分流、DNS 和網域嗅探
 * Outbounds（包括 Snell、WireGuard、OpenVPN）和策略組，支援表單、原生 YAML 和分享連結轉換
 * 訂閱來源：伺服器出站可以使用訂閱連結裡的節點；`select` 策略組可以在面板裡切換節點
 * 由上而下比對的路由規則，支援 `AND` 組合規則
+* 規則集：依他人維護的網域和 IP 清單分流，內建常用清單，自動更新
 * Cloudflare WARP 出站，以及依國家和電信業者選擇的 VPNGate 家用寬頻出口
 
 **Multi-control**
 * 沒有主節點的 P2P 面板網路，使用簽章身分
 * 在受信任的面板之間加密同步 Inbound
 * 跨面板訂閱聚合
+* 面板總覽：查看所有已配對面板的版本、負載、網速、今日流量和在線用戶端數
 * 用戶端裝置：[Clash Caesar](https://github.com/RomanovCaesar/clash-caesar) 匯入外掛檔案、用面板管理員帳號登入一次，即可查看網路裡所有面板的在線情況，並透過任一個能連上的面板拉取各面板訂閱或融合訂閱
 
 ## 截圖

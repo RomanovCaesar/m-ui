@@ -53,16 +53,18 @@ A documentação completa está na [Wiki do m-ui](https://github.com/RomanovCaes
 * Token de assinatura por usuário e porta de assinatura dedicada opcional
 
 **Configurações do Mihomo**
-* Basics: modo de roteamento, versão de IP para conexões diretas, IPv6, TCP simultâneo, estatísticas, logs e roteamento básico
+* Basics: modo de roteamento, versão de IP para conexões diretas, IPv6, TCP simultâneo, estatísticas, logs, roteamento básico, DNS e detecção de domínios (sniffing)
 * Saídas (incluindo Snell, WireGuard e OpenVPN) e grupos de políticas, com formulário, YAML nativo e conversão de links
 * Fontes de assinatura: as saídas do servidor podem usar os nós de um link de assinatura; o nó dos grupos `select` é trocado no painel
 * Regras de roteamento avaliadas de cima para baixo, incluindo regras `AND`
+* Conjuntos de regras: roteamento por listas mantidas de domínios e IPs, com listas comuns incluídas e atualização automática
 * Saídas do Cloudflare WARP e saídas residenciais do VPNGate por país e provedor
 
 **Multi-control**
 * Rede P2P de painéis sem nó mestre, com identidades assinadas
 * Sincronização criptografada de entradas entre painéis confiáveis
 * Agregação de assinaturas entre painéis
+* Visão geral de todos os painéis pareados: versão, carga, velocidade, tráfego de hoje e clientes online
 * Dispositivos cliente: o [Clash Caesar](https://github.com/RomanovCaesar/clash-caesar) importa o arquivo de rede, entra uma vez com a conta de administrador do painel e então vê todos os painéis e obtém a assinatura de qualquer painel ou a combinada por qualquer painel alcançável
 
 ## Capturas de tela

@@ -32,6 +32,27 @@ type SystemStats struct {
 	UDP         int  `json:"udp"`
 }
 
+// cpuMeter keeps two readers that ask at nearly the same moment from measuring
+// an interval too short to mean anything.
+type cpuMeter struct {
+	mu    sync.Mutex
+	at    time.Time
+	value float64
+}
+
+const cpuMeterInterval = 400 * time.Millisecond
+
+var cpuLoad cpuMeter
+
+func (c *cpuMeter) read(now time.Time, measure func() float64) float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if now.Sub(c.at) >= cpuMeterInterval {
+		c.at, c.value = now, measure()
+	}
+	return c.value
+}
+
 func collectSystemStats(dataDir string) SystemStats {
 	stats := collectPlatformStats(dataDir)
 	stats.CPUCores = runtime.NumCPU()

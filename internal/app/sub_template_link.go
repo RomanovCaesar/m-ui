@@ -141,6 +141,16 @@ func newSubTemplateClient(allowPrivate bool) *http.Client {
 }
 
 func fetchSubTemplate(ctx context.Context, client *http.Client, link string) ([]byte, error) {
+	content, err := fetchLink(ctx, client, link, subTemplateMaxBytes)
+	if errors.Is(err, errLinkTooLarge) {
+		return nil, fmt.Errorf("模版超过 2 MB")
+	}
+	return content, err
+}
+
+var errLinkTooLarge = errors.New("文件太大")
+
+func fetchLink(ctx context.Context, client *http.Client, link string, limit int64) ([]byte, error) {
 	link, err := cleanSubTemplateURL(link)
 	if err != nil {
 		return nil, err
@@ -162,12 +172,12 @@ func fetchSubTemplate(ctx context.Context, client *http.Client, link string) ([]
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("服务器返回错误状态: HTTP %d", response.StatusCode)
 	}
-	content, err := io.ReadAll(io.LimitReader(response.Body, subTemplateMaxBytes+1))
+	content, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, subTemplateFetchError(err)
 	}
-	if len(content) > subTemplateMaxBytes {
-		return nil, fmt.Errorf("模版超过 2 MB")
+	if int64(len(content)) > limit {
+		return nil, errLinkTooLarge
 	}
 	return content, nil
 }

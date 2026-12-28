@@ -636,11 +636,13 @@ type State struct {
 	Outbounds          []MihomoOutbound        `json:"outbounds,omitempty"`
 	RoutingRules       []MihomoRoutingRule     `json:"routingRules"`
 	ProxyProviders     []MihomoProvider        `json:"proxyProviders,omitempty"`
+	RuleSets           []MihomoRuleSet         `json:"ruleSets,omitempty"`
 	MihomoBasics       *MihomoBasics           `json:"mihomoBasics,omitempty"`
 	OutboundTraffic    map[string]TrafficStats `json:"outboundTraffic,omitempty"`
 	WARP               *WarpAccount            `json:"warp,omitempty"`
 	SubscriptionTokens map[string]string       `json:"subscriptionTokens,omitempty"`
 	Traffic            TrafficTotals           `json:"traffic"`
+	PeerStatusHidden   bool                    `json:"peerStatusHidden,omitempty"`
 	UpdatedAt          string                  `json:"updatedAt"`
 }
 
@@ -660,6 +662,7 @@ type CoreManager struct {
 	connectionStats    map[string]connectionSample
 	coreUploadSample   uint64
 	coreDownloadSample uint64
+	speed              trafficSpeed
 	lastTrafficSave    time.Time
 	trafficUnsaved     bool
 	history            trafficHistory
@@ -706,6 +709,7 @@ type CoreManager struct {
 
 type App struct {
 	inboundSync inboundSyncState
+	peerStatus  peerStatusState
 	manager     *CoreManager
 	peers       *PeerNetwork
 	// clients 管理接入联机网络的用户设备（Clash Caesar 等），依赖 peers
@@ -1092,6 +1096,8 @@ func (a *App) panelRoutes(serveSubscriptions bool) http.Handler {
 	mux.HandleFunc("/api/mihomo/providers", a.auth(a.handleMihomoProviders))
 	mux.HandleFunc("/api/core/apply", a.auth(a.handleCoreApply))
 	mux.HandleFunc("/api/mihomo/groups", a.auth(a.handleMihomoGroups))
+	mux.HandleFunc("/api/mihomo/rule-sets", a.auth(a.handleMihomoRuleSets))
+	mux.HandleFunc("/api/mihomo/dns-test", a.auth(a.handleMihomoDNSTest))
 	mux.HandleFunc("/api/mihomo/warp", a.auth(a.handleWarp))
 	mux.HandleFunc("/api/mihomo/warp/", a.auth(a.handleWarp))
 	mux.HandleFunc("/api/mihomo/vpngate", a.auth(a.handleVPNGate))
@@ -2854,6 +2860,19 @@ func compileCoreConfig(state State) (*coreConfig, error) {
 	}
 	if len(providers) > 0 {
 		config["proxy-providers"] = mihomoProviderConfig(providers, basics)
+	}
+	ruleSets, err := normalizeMihomoRuleSets(state.RuleSets, outbounds, routingRules)
+	if err != nil {
+		return nil, err
+	}
+	if len(ruleSets) > 0 {
+		config["rule-providers"] = mihomoRuleSetConfig(ruleSets, basics)
+	}
+	if dns := mihomoDNSConfig(basics); dns != nil {
+		config["dns"] = dns
+	}
+	if sniffer := mihomoSnifferConfig(basics); sniffer != nil {
+		config["sniffer"] = sniffer
 	}
 	listeners := make([]map[string]any, 0, len(state.Inbounds))
 	rendered := make(map[string]bool, len(state.Inbounds))
@@ -4804,7 +4823,7 @@ func (m *CoreManager) addLog(line string) {
 }
 
 func (m *CoreManager) addLogLocked(line string) {
-	line = hideProviderLinks(line, m.state.ProxyProviders)
+	line = hideProviderLinks(line, m.state.ProxyProviders, m.state.RuleSets...)
 	basics := effectiveMihomoBasics(m.state)
 	if basics.MaskLogAddress {
 		line = maskLogAddresses(line)

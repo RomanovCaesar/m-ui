@@ -44,6 +44,7 @@ func TestPhonesKeepEveryTableColumn(t *testing.T) {
 		"index.html":         {"drawer.port", "drawer.protocolSection", "inbounds.clients", "table.colTraffic", "table.colAllTimeTraffic", "drawer.duration"},
 		"mihomo-settings.js": {"mh.colKind", "mh.colStrategy", "mh.colMembers", "mh.colTestResult", "mh.colTest", "mh.colPayload", "mh.colOutbound", "mh.colOptions"},
 		"multi-control.js":   {"mc.colIssuer", "mc.colAddress", "mc.colStatus", "mc.colLastSeen"},
+		"rule-sets.js":       {"rs.type", "pp.colSource", "rs.colRules", "pp.colUpdated"},
 	} {
 		page := readWebFile(t, name)
 		for _, label := range labels {
@@ -65,6 +66,17 @@ func TestPhoneLayoutBasics(t *testing.T) {
 	} {
 		if !strings.Contains(css, rule) {
 			t.Fatalf("mobile.css lost: %s", what)
+		}
+	}
+}
+
+// In right-to-left text a unit added outside the isolated number ends up on the
+// wrong side of it.
+func TestSpeedsAreFormattedAsAWhole(t *testing.T) {
+	bare := regexp.MustCompile(`\bfmt\([^)]*\)\}/s`)
+	for _, name := range []string{"index.html", "panel-overview.js", "clients.js", "multi-control.js"} {
+		if found := bare.FindString(readWebFile(t, name)); found != "" {
+			t.Errorf("%s: use fmtSpeed instead of %s", name, found)
 		}
 	}
 }

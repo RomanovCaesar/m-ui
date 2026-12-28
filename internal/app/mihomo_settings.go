@@ -18,7 +18,7 @@ var (
 	mihomoProxyTypes = []string{"direct", "ss", "snell", "socks5", "http", "vmess", "vless", "trojan", "hysteria2", "tuic", "wireguard", "openvpn", "naive"}
 	mihomoGroupTypes = []string{"select", "url-test", "fallback", "load-balance"}
 	mihomoRuleTypes  = []string{
-		"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-WILDCARD", "DOMAIN-REGEX", "GEOSITE",
+		"DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-WILDCARD", "DOMAIN-REGEX", "GEOSITE", "RULE-SET",
 		"IP-CIDR", "IP-CIDR6", "IP-SUFFIX", "IP-ASN", "GEOIP", "SRC-GEOIP", "SRC-IP-ASN", "SRC-IP-CIDR", "SRC-IP-SUFFIX",
 		"DST-PORT", "SRC-PORT", "IN-PORT", "IN-TYPE", "IN-USER", "IN-NAME", "REMATCH-NAME",
 		"PROCESS-PATH", "PROCESS-PATH-WILDCARD", "PROCESS-PATH-REGEX", "PROCESS-NAME", "PROCESS-NAME-WILDCARD", "PROCESS-NAME-REGEX",
@@ -154,6 +154,7 @@ type mihomoSettingsPayload struct {
 	RoutingRules []MihomoRoutingRule `json:"routingRules"`
 	// A nil list leaves the saved providers alone.
 	ProxyProviders *[]MihomoProvider `json:"proxyProviders,omitempty"`
+	RuleSets       *[]MihomoRuleSet  `json:"ruleSets,omitempty"`
 }
 
 func defaultMihomoRoutingRules() []MihomoRoutingRule {
@@ -166,11 +167,13 @@ func (a *App) handleMihomoSettings(w http.ResponseWriter, r *http.Request) {
 		a.manager.mu.Lock()
 		basics := effectiveMihomoBasics(a.manager.state)
 		providers := append([]MihomoProvider{}, a.manager.state.ProxyProviders...)
+		ruleSets := append([]MihomoRuleSet{}, a.manager.state.RuleSets...)
 		payload := mihomoSettingsPayload{
 			Basics:         &basics,
 			Outbounds:      append([]MihomoOutbound(nil), a.manager.state.Outbounds...),
 			RoutingRules:   append([]MihomoRoutingRule(nil), a.manager.state.RoutingRules...),
 			ProxyProviders: &providers,
+			RuleSets:       &ruleSets,
 		}
 		a.manager.mu.Unlock()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: payload})
@@ -179,6 +182,17 @@ func (a *App) handleMihomoSettings(w http.ResponseWriter, r *http.Request) {
 		if err := decodeJSON(r, &input); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: "invalid Mihomo settings"})
 			return
+		}
+		if input.RuleSets != nil {
+			sets, err := normalizeMihomoRuleSets(*input.RuleSets, input.Outbounds, input.RoutingRules)
+			if err == nil {
+				err = a.manager.fetchNewRuleSets(r.Context(), a.linkClient(), sets)
+			}
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
+				return
+			}
+			input.RuleSets = &sets
 		}
 		if err := a.manager.updateMihomoSettings(input); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResponse{Message: a.tr(err.Error())})
@@ -245,7 +259,15 @@ func (m *CoreManager) applyMihomoSettings(input mihomoSettingsPayload, outbounds
 	if providers, err = normalizeMihomoProviders(providers, outbounds); err != nil {
 		return err
 	}
+	ruleSets := m.state.RuleSets
+	if input.RuleSets != nil {
+		ruleSets = *input.RuleSets
+	}
+	if ruleSets, err = normalizeMihomoRuleSets(ruleSets, outbounds, rules); err != nil {
+		return err
+	}
 	previous := m.state
+	m.state.RuleSets = ruleSets
 	m.state.Outbounds, m.state.RoutingRules, m.state.MihomoBasics = outbounds, rules, &basics
 	m.state.ProxyProviders = providers
 	m.state.Settings.Mode, m.state.Settings.LogLevel = basics.Mode, basics.LogLevel
@@ -813,7 +835,7 @@ func validateMihomoRulePayload(rule MihomoRoutingRule) error {
 		}
 		return validateMihomoLogicalPayload(rule.Payload, 0)
 	}
-	noResolveTypes := []string{"GEOIP", "IP-ASN", "IP-CIDR", "IP-CIDR6", "IP-SUFFIX"}
+	noResolveTypes := []string{"GEOIP", "IP-ASN", "IP-CIDR", "IP-CIDR6", "IP-SUFFIX", "RULE-SET"}
 	if rule.NoResolve && !containsString(noResolveTypes, rule.Type) {
 		return fmt.Errorf("no-resolve 只适用于目标 IP 类规则")
 	}

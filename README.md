@@ -53,16 +53,18 @@ For complete documentation, visit the [m-ui Wiki](https://github.com/RomanovCaes
 * Per-user subscription tokens and an optional dedicated subscription port
 
 **Mihomo Settings**
-* Basics: routing mode, direct IP version, IPv6, TCP concurrency, statistics, logs, and basic routing
+* Basics: routing mode, direct IP version, IPv6, TCP concurrency, statistics, logs, basic routing, DNS, and domain sniffing
 * Outbounds (including Snell, WireGuard, and OpenVPN) and policy groups, with a form editor, native YAML, and share-link conversion
 * Subscription sources: the server's outbounds can use the nodes of a subscription link; `select` groups switch nodes from the panel
 * Ordered routing rules, including `AND` rules
+* Rule sets: route by maintained lists of domains and IPs, with presets and automatic updates
 * Cloudflare WARP outbounds and VPNGate residential exits by country and ISP
 
 **Multi-control**
 * Peer-to-peer panel network with signed identities and no master node
 * Encrypted inbound synchronization between trusted panels
 * Cross-panel subscription aggregation
+* Status overview of all paired panels: version, load, speed, today's traffic, and online clients
 * Client devices: [Clash Caesar](https://github.com/RomanovCaesar/clash-caesar) imports the network file, signs in once with the panel admin account, and can then see every panel and pull any panel's or the merged subscription through whichever panel it can reach
 
 ## Screenshots

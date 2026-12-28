@@ -36,7 +36,7 @@ Usage:
   bash install.sh [options]
 
 Options:
-  --port PORT             Panel port (default: random unused five-digit port; explicit values may be 1-65535)
+  --port PORT             Panel port (default: asked for in a terminal, otherwise a random unused five-digit port)
   --path PATH             Panel URI path (default: random 16-character value)
   --username USERNAME     Login username (default: random 14-character value)
   --password PASSWORD     Login password (default: random 16-character value)
@@ -189,6 +189,28 @@ random_port() {
     die "could not find an unused five-digit port"
 }
 
+# ask_port lets the administrator choose the port of a new installation. Enter
+# keeps the default, a random unused port.
+ask_port() {
+    local answer="" attempt
+    for attempt in 1 2 3 4 5; do
+        read -rp "Panel port [1-65535, blank for a random one]: " answer || { echo; return 0; }
+        answer="${answer//[[:space:]]/}"
+        [[ -n "$answer" ]] || return 0
+        if [[ ! "$answer" =~ ^[0-9]{1,5}$ ]] || ((10#$answer < 1 || 10#$answer > 65535)); then
+            warn "the port must be a number between 1 and 65535"
+        elif ((10#$answer == 12080 || 10#$answer == 9093)); then
+            warn "port ${answer} is reserved by m-ui defaults"
+        elif port_in_use "$((10#$answer))"; then
+            warn "port ${answer} is already in use"
+        else
+            PORT="$((10#$answer))"; PORT_SET=1
+            return 0
+        fi
+    done
+    warn "no usable port was entered; using a random one"
+}
+
 is_domain() {
     [[ "$1" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]]
 }
@@ -198,6 +220,35 @@ is_ipv4() {
     local octet
     IFS='.' read -r -a octets <<< "$1"
     for octet in "${octets[@]}"; do ((octet >= 0 && octet <= 255)) || return 1; done
+}
+
+# is_public_ipv4 is false for addresses that only work inside a network: private,
+# shared (carrier NAT), loopback and link-local ones.
+is_public_ipv4() {
+    is_ipv4 "$1" || return 1
+    case "$1" in
+        0.*|10.*|127.*|169.254.*|192.168.*) return 1 ;;
+        172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 1 ;;
+        100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 1 ;;
+        22[4-9].*|2[3-5][0-9].*) return 1 ;;
+    esac
+}
+
+# server_address prints the address to open the panel with. Cloud servers often
+# have only a private one on their own interface.
+server_address() {
+    local address addresses
+    addresses="$(hostname -I 2>/dev/null || true)"
+    for address in $addresses; do
+        if is_public_ipv4 "$address"; then echo "$address"; return; fi
+    done
+    address="$(curl -4fsSL --max-time 5 https://api4.ipify.org 2>/dev/null || true)"
+    if is_public_ipv4 "$address"; then echo "$address"; return; fi
+    for address in $addresses; do
+        if [[ "$address" == *:* ]]; then echo "[${address}]"; else echo "$address"; fi
+        return
+    done
+    echo "SERVER_IP"
 }
 
 install_acme() {
@@ -587,6 +638,7 @@ fi
 
 if [[ $new_install -eq 1 ]]; then
     [[ $UPDATE_ONLY -eq 0 ]] || die "m-ui is not installed; run the installer without --update"
+    if [[ $PORT_SET -eq 0 && -t 0 ]]; then ask_port; fi
     [[ $PORT_SET -eq 1 ]] || { PORT="$(random_port)"; PORT_SET=1; }
     [[ $PATH_SET -eq 1 ]] || { PANEL_PATH="$(random_alnum 16)"; PATH_SET=1; }
     [[ $USERNAME_SET -eq 1 ]] || { USERNAME="$(random_alnum 14)"; USERNAME_SET=1; }
@@ -689,8 +741,7 @@ current_path="$(printf '%s\n' "$settings" | sed -n 's/^path: //p')"
 current_user="$(printf '%s\n' "$settings" | sed -n 's/^username: //p')"
 current_domain="$(printf '%s\n' "$settings" | sed -n 's/^domain: //p')"
 current_tls="$(printf '%s\n' "$settings" | sed -n 's/^tls: //p')"
-server_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"; server_ip="${server_ip:-SERVER_IP}"
-access_scheme=http; access_host="$server_ip"
+access_scheme=http; access_host="$(server_address)"
 if [[ "$current_tls" == enabled ]]; then
     access_scheme=https
     [[ -n "$current_domain" ]] && access_host="$current_domain"

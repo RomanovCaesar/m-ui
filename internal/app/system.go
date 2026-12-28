@@ -1,7 +1,6 @@
 package app
 
 import (
-	"net"
 	"runtime"
 	"strings"
 	"sync"
@@ -26,8 +25,11 @@ type SystemStats struct {
 	ProcessTasks int        `json:"processTasks"`
 	IPv4         []string   `json:"ipv4"`
 	IPv6         []string   `json:"ipv6"`
-	TCP          int        `json:"tcp"`
-	UDP          int        `json:"udp"`
+	// Private: no public address is known, these are only reachable locally.
+	IPv4Private bool `json:"ipv4Private,omitempty"`
+	IPv6Private bool `json:"ipv6Private,omitempty"`
+	TCP         int  `json:"tcp"`
+	UDP         int  `json:"udp"`
 }
 
 func collectSystemStats(dataDir string) SystemStats {
@@ -37,43 +39,7 @@ func collectSystemStats(dataDir string) SystemStats {
 	runtime.ReadMemStats(&memory)
 	stats.ProcessRAM = memory.Sys
 	stats.ProcessTasks = runtime.NumGoroutine()
-	stats.IPv4, stats.IPv6 = interfaceAddresses()
 	return stats
-}
-
-func interfaceAddresses() ([]string, []string) {
-	var ipv4, ipv6 []string
-	interfaces, err := net.Interfaces()
-	if err != nil {
-		return ipv4, ipv6
-	}
-	seen := map[string]bool{}
-	for _, networkInterface := range interfaces {
-		if networkInterface.Flags&net.FlagUp == 0 || networkInterface.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		addresses, err := networkInterface.Addrs()
-		if err != nil {
-			continue
-		}
-		for _, address := range addresses {
-			host := address.String()
-			if slash := strings.IndexByte(host, '/'); slash >= 0 {
-				host = host[:slash]
-			}
-			ip := net.ParseIP(host)
-			if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || seen[host] {
-				continue
-			}
-			seen[host] = true
-			if ip.To4() != nil {
-				ipv4 = append(ipv4, host)
-			} else {
-				ipv6 = append(ipv6, host)
-			}
-		}
-	}
-	return ipv4, ipv6
 }
 
 func applyConnectionStats(stats *SystemStats, snapshot any) {

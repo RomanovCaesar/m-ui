@@ -22,7 +22,7 @@
     return modal;
   };
   const setError = message => { $('#cs-error').textContent = message; $('#cs-error').hidden = !message; };
-  const formatDate = value => !value || value.startsWith('0001-') ? '—' : new Date(value).toLocaleString();
+  const formatDate = value => !value || value.startsWith('0001-') ? '—' : muiDateTime(value);
   const formatAge = value => { if (!value || value.startsWith('0001-')) return muiT('cs.never'); const age = Math.max(0, Date.now() - new Date(value).getTime()); if (age < 60000) return muiT('cs.justNow'); if (age < 3600000) return muiT('cs.minutesAgo', {n: Math.floor(age / 60000)}); return muiT('cs.hoursAgo', {n: Math.floor(age / 3600000)}); };
   const renderView = view => {
     lastView = view;

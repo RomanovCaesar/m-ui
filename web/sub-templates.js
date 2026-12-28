@@ -30,7 +30,7 @@
   };
 
   const variantLabel = variant => muiT('subtpl.variant.' + variant);
-  const formatDate = value => value ? new Date(value).toLocaleString() : '';
+  const formatDate = value => value ? muiDateTime(value) : '';
 
   /* 内置模版那一行只建一次：变体选择器是液态玻璃标签栏，重建会丢掉它的动画状态。 */
   const builtinRow = document.createElement('div');

@@ -39,7 +39,9 @@ func (l *xrayImportLog) section(title string) {
 func xrayListener(in xrayImportInbound, log *xrayImportLog) (map[string]any, xrayText) {
 	switch in.Protocol {
 	case "tunnel", "dokodemo-door":
-		return nil, xt("m-ui has no tunnel (dokodemo-door) inbound")
+		if boolValue(in.Settings["followRedirect"]) {
+			return nil, xt("transparent proxy inbounds (followRedirect) are not imported")
+		}
 	case "wireguard":
 		return nil, xt("Mihomo has no WireGuard server (listener)")
 	case "tun":
@@ -71,6 +73,8 @@ func xrayListener(in xrayImportInbound, log *xrayImportLog) (map[string]any, xra
 	}
 
 	switch in.Protocol {
+	case "tunnel", "dokodemo-door":
+		return xrayTunnelListener(listener, settings, port)
 	case "shadowsocks":
 		listener["type"] = "shadowsocks"
 		method := strings.ToLower(outboundStringValue(settings["method"]))
@@ -273,6 +277,23 @@ func xrayListener(in xrayImportInbound, log *xrayImportLog) (map[string]any, xra
 	if len(anyList(settings["fallbacks"])) > 0 || in.Fallbacks > 0 {
 		log.warn("%s: fallbacks are not supported by Mihomo listeners and were dropped", in.Tag)
 	}
+	return listener, xrayText{}
+}
+
+// xrayTunnelListener converts the settings of a tunnel (dokodemo-door) inbound.
+// Newer Xray versions renamed them.
+func xrayTunnelListener(listener, settings map[string]any, port int) (map[string]any, xrayText) {
+	host := outboundStringValue(firstNonNil(settings["rewriteAddress"], settings["address"]))
+	target, ok := xrayPort(firstNonNil(settings["rewritePort"], settings["port"]))
+	if !ok {
+		target = port // Xray keeps the port of the connection
+	}
+	if host == "" {
+		return nil, xt("no forwarding address")
+	}
+	listener["type"] = "tunnel"
+	listener["target"] = net.JoinHostPort(strings.Trim(host, "[]"), strconv.Itoa(target))
+	listener["network"] = splitList(strings.ToLower(valueOr(outboundStringValue(firstNonNil(settings["allowedNetwork"], settings["network"])), "tcp")))
 	return listener, xrayText{}
 }
 

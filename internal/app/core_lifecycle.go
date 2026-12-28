@@ -216,6 +216,7 @@ func (m *CoreManager) stopCore() error {
 }
 
 func (m *CoreManager) killCoreLocked() error {
+	m.flushHistoryLocked(time.Now(), true)
 	if !m.runningLocked() {
 		// When systemd stops the service, the core can exit before the panel.
 		if m.trafficUnsaved {

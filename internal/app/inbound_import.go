@@ -21,7 +21,7 @@ const (
 var supportedInboundTypes = []string{
 	"mixed", "socks", "http", "redir", "tproxy", "shadowsocks", "snell",
 	"vmess", "vless", "trojan", "hysteria2", "hysteria2-realm", "tuic",
-	"shadowquic", "anytls", "mieru", "sudoku", "trusttunnel", "naive",
+	"shadowquic", "anytls", "mieru", "sudoku", "trusttunnel", "naive", "tunnel",
 }
 
 type inboundYAMLImportRequest struct {
@@ -444,6 +444,9 @@ func applyInboundProtocolFromYAML(inbound *Inbound, listener map[string]any) {
 	}
 	if inbound.Type == "naive" {
 		inbound.Naive = TrustTunnelSettings{Network: valueOr(inboundStringList(listener["network"]), "tcp"), CongestionController: inboundString(listener["congestion-controller"]), CWND: intValue(listener["cwnd"]), BBRProfile: inboundString(listener["bbr-profile"])}
+	}
+	if inbound.Type == "tunnel" {
+		inbound.Tunnel = TunnelSettings{Target: inboundString(listener["target"]), Network: inboundStringList(listener["network"])}
 	}
 	if inbound.Type == "trusttunnel" {
 		inbound.TrustTunnel.Network = inboundStringList(listener["network"])

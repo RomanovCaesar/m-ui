@@ -34,14 +34,17 @@ Tài liệu đầy đủ có tại [m-ui Wiki](https://github.com/RomanovCaesar/
 * Thay đổi đã lưu được áp dụng ngay cho Mihomo đang chạy, không cần khởi động lại: kết nối của máy khách khác không bị ngắt, và bảng điều khiển sẽ hỏi trước nếu thay đổi làm ngắt kết nối. Lõi thoát đột ngột sẽ tự chạy lại
 * Đăng nhập hai bước với ứng dụng xác thực và mã khôi phục
 * Thông báo Telegram về máy khách, đăng nhập, chứng chỉ và lõi, tổng kết hằng ngày và bản sao lưu mã hóa tùy chọn
+* API token cho script và bot, với quyền chỉ đọc, quản lý máy khách hoặc toàn quyền
+* Lịch sử lưu lượng của máy chủ, từng inbound và từng máy khách, từ 24 giờ đến 90 ngày
 * Giao diện tiếng Anh, tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Nhật, tiếng Nga, tiếng Ba Tư, tiếng Việt, tiếng Tây Ban Nha, tiếng Thổ Nhĩ Kỳ, tiếng Ukraina và tiếng Bồ Đào Nha (Brazil)
 
 **Inbound và client**
-* Các listener `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` và `hysteria2-realm`
+* Các listener `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive`, `tunnel` và `hysteria2-realm`
 * Cài đặt TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya và che giấu lưu lượng
 * Thông tin xác thực, hạn mức lưu lượng, thời hạn, lịch đặt lại, tự động gia hạn và trạng thái trực tuyến cho từng client; có cả giới hạn ở cấp inbound
 * Giới hạn số IP trực tuyến cùng lúc cho từng máy khách
 * Liên kết chia sẻ, mã QR, nhập inbound từ YAML listener của Mihomo, đặt lại lưu lượng hàng loạt
+* Tổng quan máy khách của mọi inbound: tìm kiếm, lọc và thao tác hàng loạt (gia hạn, thêm lưu lượng, đặt lại, bật, tắt, sao chép, xóa)
 
 **Đăng ký**
 * Trang đăng ký trên trình duyệt hiển thị mức dùng, hạn mức, thời hạn và các nút, kèm nút nhập vào Clash Caesar bằng một cú nhấp
@@ -79,7 +82,7 @@ Chạy với quyền `root` trên Linux dùng systemd hoặc OpenRC:
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh)
 ```
 
-Trình cài đặt chọn một cổng trống có năm chữ số, tạo đường dẫn bảng điều khiển 16 ký tự, tên người dùng 14 ký tự và mật khẩu 16 ký tự. Địa chỉ truy cập và thông tin đăng nhập chỉ được in một lần khi kết thúc. Bạn cũng có thể tự chỉ định:
+Trình cài đặt hỏi cổng của bảng điều khiển (nhấn Enter để chọn ngẫu nhiên một cổng trống), tạo đường dẫn bảng điều khiển 16 ký tự, tên người dùng 14 ký tự và mật khẩu 16 ký tự. Địa chỉ truy cập và thông tin đăng nhập chỉ được in một lần khi kết thúc. Bạn cũng có thể tự chỉ định:
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh) \

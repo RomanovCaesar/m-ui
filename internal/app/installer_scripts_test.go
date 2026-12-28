@@ -176,3 +176,67 @@ func TestManagementScriptLanguageOption(t *testing.T) {
 		t.Fatalf("unsupported language was accepted: %v\n%s", err, output)
 	}
 }
+
+// installerFunctions runs shell code with the functions of install.sh.
+func installerFunctions(t *testing.T, code, input string, names ...string) string {
+	t.Helper()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is not available")
+	}
+	data, err := os.ReadFile("install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := strings.ReplaceAll(string(data), "\r\n", "\n")
+	script := "set -Eeuo pipefail\nwarn() { echo \"warn: $*\"; }\n"
+	for _, name := range names {
+		start := strings.Index(content, "\n"+name+"() {\n")
+		if start < 0 {
+			t.Fatalf("install.sh has no function %s", name)
+		}
+		end := strings.Index(content[start:], "\n}\n")
+		script += content[start+1 : start+end+3]
+	}
+	command := exec.Command(bash)
+	path := filepath.Join(t.TempDir(), "check.sh")
+	if err := os.WriteFile(path, []byte(script+code), 0600); err != nil {
+		t.Fatal(err)
+	}
+	command.Args = append(command.Args, filepath.ToSlash(path))
+	command.Stdin = strings.NewReader(input)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Skipf("bash cannot run here: %v\n%s", err, output)
+	}
+	return strings.TrimSpace(strings.ReplaceAll(string(output), "\r\n", "\n"))
+}
+
+func TestInstallerAsksForThePort(t *testing.T) {
+	const check = "PORT=; PORT_SET=0\nport_in_use() { [[ \"$1\" == 8080 ]]; }\nask_port\necho \"$PORT_SET:$PORT\"\n"
+	for input, want := range map[string]string{
+		"\n": "0:", "": "0:", "2053\n": "1:2053", " 08443 \n": "1:8443",
+		"abc\n70000\n0\n9093\n443\n": "1:443", "8080\n8081\n": "1:8081", "a\nb\nc\nd\ne\nf\n": "0:",
+	} {
+		output := installerFunctions(t, check, input, "ask_port")
+		if last := output[strings.LastIndex(output, "\n")+1:]; last != want {
+			t.Errorf("%q: %q, want %q", input, output, want)
+		}
+	}
+}
+
+func TestInstallerShowsAPublicAddress(t *testing.T) {
+	for _, c := range []struct{ own, asked, want string }{
+		{"172.31.7.144 172.17.0.1", "3.4.5.6", "3.4.5.6"},
+		{"10.0.0.2 8.8.4.4", "", "8.8.4.4"},
+		{"172.31.7.144 172.17.0.1", "", "172.31.7.144"},
+		{"100.64.1.2", "<html>", "100.64.1.2"},
+		{"2001:db8::1", "", "[2001:db8::1]"},
+		{"", "", "SERVER_IP"},
+	} {
+		code := "hostname() { echo '" + c.own + "'; }\ncurl() { echo '" + c.asked + "'; }\nserver_address\n"
+		if got := installerFunctions(t, code, "", "is_ipv4", "is_public_ipv4", "server_address"); got != c.want {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}

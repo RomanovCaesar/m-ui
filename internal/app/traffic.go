@@ -77,6 +77,7 @@ func (m *CoreManager) monitorTraffic() {
 			// The core may have died by itself, without stopCore saving.
 			m.saveTrafficLocked(time.Now())
 		}
+		m.flushHistoryLocked(time.Now(), false)
 		m.mu.Unlock()
 		if !running {
 			continue
@@ -167,6 +168,7 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 		m.state.Traffic.AllTimeUp += globalUploadDelta
 		m.state.Traffic.AllTimeDown += globalDownloadDelta
 		m.state.Traffic.UpdatedAt = now.Format(time.RFC3339)
+		m.recordHistoryLocked("", globalUploadDelta, globalDownloadDelta, now)
 		changed = true
 	}
 	for _, value := range connections {
@@ -225,6 +227,7 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 				continue
 			}
 			addTraffic(&inbound.Traffic, uploadDelta, downloadDelta)
+			m.recordHistoryLocked(inbound.ID, uploadDelta, downloadDelta, now)
 			m.recordExternalInboundDeltaLocked(inbound.ID, inbound.Name, uploadDelta, downloadDelta)
 			soleClient := sample.InboundUser == "" && len(inbound.Clients) == 1 && soleClientOwnsTraffic(*inbound)
 			for clientIndex := range inbound.Clients {
@@ -233,6 +236,7 @@ func (m *CoreManager) applyTrafficSnapshot(snapshot any) {
 					continue
 				}
 				addTraffic(&client.Traffic, uploadDelta, downloadDelta)
+				m.recordHistoryLocked(inbound.ID+":"+client.ID, uploadDelta, downloadDelta, now)
 				if client.FirstOnline == "" {
 					client.FirstOnline = now.Format(time.RFC3339)
 					if client.ExpireAfterDays > 0 && client.ExpiryTime == 0 {
@@ -488,6 +492,9 @@ func (m *CoreManager) saveClient(inboundID string, client Client) error {
 		if inbound.ID != inboundID {
 			continue
 		}
+		if clientlessInbound(inbound.Type) {
+			return errClientlessInbound
+		}
 		if singleSecretInbound(*inbound) && len(inbound.Clients) > 0 {
 			if len(inbound.Clients) > 1 {
 				inbound.Clients = inbound.Clients[:1]
@@ -573,8 +580,8 @@ func (m *CoreManager) deleteClient(inboundID, clientID string) error {
 		if inbound.ID != inboundID {
 			continue
 		}
-		if (singleSecretType(inbound.Type) || inbound.Type == "shadowsocks") && len(inbound.Clients) == 1 {
-			return fmt.Errorf("%s 必须保留一个 %s 客户端，请停用或修改它", inbound.Type, singleSecretLabel(inbound.Type))
+		if err := checkClientRemovable(*inbound); err != nil {
+			return err
 		}
 		for clientIndex := range inbound.Clients {
 			if inbound.Clients[clientIndex].ID == clientID {

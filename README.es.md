@@ -34,14 +34,17 @@ La documentación completa está en la [Wiki de m-ui](https://github.com/Romanov
 * Los cambios guardados se aplican al Mihomo en marcha sin reiniciarlo: las conexiones de los demás clientes siguen, y si un cambio fuera a cortar alguna, se pregunta antes. Un núcleo que se cierra solo vuelve a iniciarse
 * Verificación en dos pasos con app de autenticación y códigos de recuperación
 * Notificaciones de Telegram sobre clientes, inicios de sesión, certificados y el núcleo, con resumen diario y copia cifrada opcional
+* Tokens de API para scripts y bots, con permiso de solo lectura, gestión de clientes o acceso total
+* Historial de tráfico del servidor, de cada entrada y de cada cliente, de 24 horas a 90 días
 * Interfaz en inglés, chino simplificado, chino tradicional, japonés, ruso, persa, vietnamita, español, turco, ucraniano y portugués de Brasil
 
 **Entradas y clientes**
-* Escuchas `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` y `hysteria2-realm`
+* Escuchas `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive`, `tunnel` y `hysteria2-realm`
 * Ajustes de TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya y ofuscación
 * Credenciales, cuotas de tráfico, caducidad, reinicios periódicos, renovación automática y estado en línea por cliente; también límites por entrada
 * Límite de IP en línea a la vez por cliente
 * Enlaces para compartir, códigos QR, importación de entradas desde el YAML de un listener de Mihomo y reinicio masivo del tráfico
+* Vista de los clientes de todas las entradas con búsqueda, filtros y acciones en lote (ampliar, añadir tráfico, restablecer, activar, desactivar, copiar, eliminar)
 
 **Suscripciones**
 * Página de suscripción en el navegador con uso, cuota, caducidad, nodos e importación en Clash Caesar con un clic
@@ -79,7 +82,7 @@ Ejecuta como `root` en un sistema Linux con systemd u OpenRC:
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh)
 ```
 
-El instalador elige un puerto libre de cinco dígitos y genera una ruta de panel de 16 caracteres, un usuario de 14 caracteres y una contraseña de 16 caracteres. Al terminar muestra una sola vez la URL de acceso y las credenciales. También puedes indicarlos tú:
+El instalador pregunta el puerto del panel (Enter elige uno libre al azar) y genera una ruta de panel de 16 caracteres, un usuario de 14 caracteres y una contraseña de 16 caracteres. Al terminar muestra una sola vez la URL de acceso y las credenciales. También puedes indicarlos tú:
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh) \

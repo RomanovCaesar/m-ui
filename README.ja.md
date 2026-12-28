@@ -34,14 +34,17 @@
 * 保存した変更は Mihomo を再起動せずに反映：ほかのクライアントの接続は切れず、切断を伴う変更は事前に確認。異常終了したコアは自動で再起動
 * 認証アプリと復旧コードによる 2 段階認証
 * クライアント、ログイン、証明書、コアの Telegram 通知、日次サマリー、任意の暗号化バックアップ
+* スクリプトやボット用の API トークン（読み取り専用・クライアント管理・フルアクセス）
+* サーバー全体・インバウンド・クライアントごとの通信量履歴（24 時間〜90 日）
 * 英語、簡体字中国語、繁体字中国語、日本語、ロシア語、ペルシア語、ベトナム語、スペイン語、トルコ語、ウクライナ語、ブラジルポルトガル語の UI
 
 **インバウンドとクライアント**
-* `mixed`、`socks`、`http`、`shadowsocks`、`snell`、`vmess`、`vless`、`trojan`、`hysteria2`、`tuic`、`anytls`、`mieru`、`sudoku`、`shadowquic`、`trusttunnel`、`naive`、`hysteria2-realm` のリスナー
+* `mixed`、`socks`、`http`、`shadowsocks`、`snell`、`vmess`、`vless`、`trojan`、`hysteria2`、`tuic`、`anytls`、`mieru`、`sudoku`、`shadowquic`、`trusttunnel`、`naive`、`tunnel`、`hysteria2-realm` のリスナー
 * TLS、Reality、ShadowTLS、RestTLS、TLSMirror、JLS、Trojan SS、XHTTP、mKCP、Mekya、難読化の設定
 * クライアントごとの認証情報、通信量の上限、有効期限、リセット周期、期限切れ時の自動更新、オンライン状態。インバウンド単位の上限も設定可能
 * クライアントごとに同時接続 IP 数を制限
 * 共有リンク、QR コード、Mihomo リスナー YAML からのインバウンドのインポート、通信量の一括リセット
+* 全インバウンドのクライアント一覧：検索・絞り込み・一括操作（延長、通信量追加、リセット、有効化、無効化、コピー、削除）
 
 **サブスクリプション**
 * 使用量、上限、有効期限、ノードを表示するブラウザ向けサブスクリプションページ（Clash Caesar へワンクリックでインポート可能）
@@ -79,7 +82,7 @@ systemd または OpenRC を使う Linux で、`root` として実行します�
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh)
 ```
 
-インストーラーは未使用の 5 桁のパネルポートを選び、16 文字のパネルパス、14 文字のユーザー名、16 文字のパスワードを生成します。アクセス URL と認証情報は最後に一度だけ表示されます。明示的に指定することもできます：
+インストーラーはパネルポートを尋ね（Enter で未使用のポートを自動選択）、16 文字のパネルパス、14 文字のユーザー名、16 文字のパスワードを生成します。アクセス URL と認証情報は最後に一度だけ表示されます。明示的に指定することもできます：
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh) \

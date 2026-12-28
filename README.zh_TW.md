@@ -34,14 +34,17 @@
 * 儲存的變更直接套用到執行中的 Mihomo，不用重新啟動：其他用戶端不會斷線，會斷線的變更會先詢問；核心意外結束後自動重新啟動
 * 兩步驟驗證登入，支援驗證器 App 和復原碼
 * Telegram 通知：用戶端、登入、憑證和核心事件，每日彙總，以及可選的加密自動備份
+* API Token：供指令碼和機器人使用，分唯讀、管理用戶端和完整權限三種
+* 流量歷史：整台伺服器、每個入站和每個用戶端，可看 24 小時到 90 天
 * 介面支援英文、簡體中文、繁體中文、日文、俄文、波斯文、越南文、西班牙文、土耳其文、烏克蘭文和巴西葡萄牙文
 
 **Inbound 與 Client**
-* 支援 `mixed`、`socks`、`http`、`shadowsocks`、`snell`、`vmess`、`vless`、`trojan`、`hysteria2`、`tuic`、`anytls`、`mieru`、`sudoku`、`shadowquic`、`trusttunnel`、`naive` 和 `hysteria2-realm` 監聽
+* 支援 `mixed`、`socks`、`http`、`shadowsocks`、`snell`、`vmess`、`vless`、`trojan`、`hysteria2`、`tuic`、`anytls`、`mieru`、`sudoku`、`shadowquic`、`trusttunnel`、`naive`、`tunnel` 和 `hysteria2-realm` 監聽
 * TLS、Reality、ShadowTLS、RestTLS、TLSMirror、JLS、Trojan SS、XHTTP、mKCP、Mekya 和混淆設定
 * 每個 Client 的憑證、流量配額、到期時間、流量重設週期、到期自動續期和線上狀態；Inbound 也可設定總量和到期
 * 可限制每個 Client 同時上線的 IP 數
 * 分享連結、QR Code、透過 Mihomo listener YAML 匯入 Inbound、批次重設流量
+* 用戶端總覽：所有入站的用戶端在一張表裡，可搜尋、篩選和批次操作（延期、加流量、重設、啟用、停用、複製、刪除）
 
 **訂閱**
 * 瀏覽器訂閱頁，顯示用量、配額、到期時間和節點，可一鍵匯入 Clash Caesar
@@ -79,7 +82,7 @@
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh)
 ```
 
-安裝程式會選擇一個未被占用的五位數面板連接埠，並產生 16 位面板路徑、14 位使用者名稱和 16 位密碼，安裝結束時只顯示一次存取網址和憑證。也可以明確指定：
+安裝程式會詢問面板連接埠（直接按 Enter 則隨機選一個未被占用的），並產生 16 位面板路徑、14 位使用者名稱和 16 位密碼，安裝結束時只顯示一次存取網址和憑證。也可以明確指定：
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh) \

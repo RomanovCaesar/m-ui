@@ -11,7 +11,7 @@ import "reflect"
 // inboundCredentialKeys lists the listener keys that hold the credentials.
 func inboundCredentialKeys(inboundType string) []string {
 	switch inboundType {
-	case "redir", "tproxy", "hysteria2-realm":
+	case "redir", "tproxy", "hysteria2-realm", "tunnel":
 		return nil
 	case "shadowsocks":
 		return []string{"users", "password"}

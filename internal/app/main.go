@@ -109,6 +109,7 @@ type Settings struct {
 	// leave them out and saving the settings does not touch them.
 	TwoFactor *TwoFactor        `json:"twoFactor,omitempty"`
 	Telegram  *TelegramSettings `json:"telegram,omitempty"`
+	APITokens []APIToken        `json:"apiTokens,omitempty"`
 }
 
 // maskSecrets 清掉响应里不该回显的字段，并保留"是否已设置"的提示。
@@ -116,7 +117,7 @@ func (s Settings) maskSecrets() Settings {
 	s.Password = ""
 	s.IPInfoTokenSet = s.IPInfoToken != ""
 	s.IPInfoToken = ""
-	s.TwoFactor, s.Telegram = nil, nil
+	s.TwoFactor, s.Telegram, s.APITokens = nil, nil, nil
 	return s
 }
 
@@ -181,6 +182,7 @@ type Inbound struct {
 	ShadowQuic           ShadowQuicSettings     `json:"shadowQuic"`
 	TrustTunnel          TrustTunnelSettings    `json:"trustTunnel"`
 	Naive                TrustTunnelSettings    `json:"naive"`
+	Tunnel               TunnelSettings         `json:"tunnel"`
 	Snell                SnellSettings          `json:"snell"`
 	SimpleObfs           SimpleObfsSettings     `json:"simpleObfs"`
 	KcpTun               KcpTunSettings         `json:"kcpTun"`
@@ -660,6 +662,7 @@ type CoreManager struct {
 	coreDownloadSample uint64
 	lastTrafficSave    time.Time
 	trafficUnsaved     bool
+	history            trafficHistory
 	lastStateBackup    time.Time
 	// stateDigest is the SHA-256 of state.json as this process last read or wrote
 	// it, so a save can tell that `m-ui configure` changed the file meanwhile.
@@ -724,6 +727,8 @@ type App struct {
 	// Restart Panel 按钮往这里发一下信号，main() 收到后重建 http.Server。
 	// 缓冲 1，且用 select/default 发送，所以 nil 或者没人收都不会阻塞。
 	restart chan struct{}
+	// publicIP is nil in tests: they must not ask an outside service.
+	publicIP *publicIPLookup
 }
 
 type apiResponse struct {
@@ -767,7 +772,7 @@ func Run(buildVersion string) {
 	go manager.monitorTraffic()
 	// 已保存的 VPNGate 出站在面板启动时就恢复拨号，不用等用户再点一次保存。
 	go manager.syncVPNGateTasks()
-	app := &App{manager: manager, restart: make(chan struct{}, 1)}
+	app := &App{manager: manager, restart: make(chan struct{}, 1), publicIP: newPublicIPLookup()}
 	// Start Mihomo together with the panel. A bad or missing core/config should
 	// not make the management UI unreachable: keep serving the panel and expose
 	// the actionable error in the runtime log so the operator can fix it and
@@ -1099,6 +1104,9 @@ func (a *App) panelRoutes(serveSubscriptions bool) http.Handler {
 	mux.HandleFunc("/api/clients", a.auth(a.handleClients))
 	mux.HandleFunc("/api/subscriptions/token", a.auth(a.handleSubscriptionToken))
 	mux.HandleFunc("/api/traffic/reset", a.auth(a.handleTrafficReset))
+	mux.HandleFunc("/api/traffic/history", a.auth(a.handleTrafficHistory))
+	mux.HandleFunc("/api/clients/bulk", a.auth(a.handleClientsBulk))
+	mux.HandleFunc("/api/api-tokens", a.auth(a.handleAPITokens))
 	mux.HandleFunc("/api/tools/uuid", a.auth(a.handleNewUUID))
 	mux.HandleFunc("/api/tools/inbound-port", a.auth(a.handleAvailableInboundPort))
 	mux.HandleFunc("/api/tools/subscription-path", a.auth(a.handleNewSubscriptionPath))
@@ -1415,11 +1423,15 @@ func (a *App) handleState(w http.ResponseWriter, r *http.Request) {
 	state.MihomoBasics = &basics
 	state.Settings = state.Settings.maskSecrets()
 	state.WARP = nil
+	if scope := apiTokenScope(r); scope != "" {
+		state = redactState(state, scope)
+	}
 	running := a.manager.runningLocked()
 	started := a.manager.started
 	logs := append([]string(nil), a.manager.logs...)
 	a.manager.mu.Unlock()
 	stats := collectSystemStats(a.manager.dataDir)
+	stats.fillAddresses(listInterfaceAddresses(), a.publicIP, time.Now())
 	appendCPUSample(time.Now(), stats.CPUPercent)
 	if !started.IsZero() && running {
 		stats.CoreUptime = uint64(time.Since(started).Seconds())
@@ -1488,6 +1500,9 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 		a.manager.mu.Lock()
 		settings := a.manager.state.Settings
 		settings = settings.maskSecrets()
+		if apiTokenScope(r) != "" {
+			settings.APISecret = ""
+		}
 		a.manager.mu.Unlock()
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: settings})
 	case http.MethodPut:
@@ -1534,6 +1549,9 @@ func (a *App) handleInbounds(w http.ResponseWriter, r *http.Request) {
 		a.manager.mu.Lock()
 		items := append([]Inbound(nil), a.manager.state.Inbounds...)
 		a.manager.mu.Unlock()
+		if scope := apiTokenScope(r); scope != "" && scope != apiTokenFull {
+			items = redactInbounds(items)
+		}
 		writeJSON(w, http.StatusOK, apiResponse{OK: true, Data: items})
 	case http.MethodPost:
 		var input Inbound
@@ -1629,8 +1647,12 @@ func (a *App) handleCoreLogs(w http.ResponseWriter, r *http.Request) {
 func (a *App) auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !a.isLoggedIn(r) {
-			writeJSON(w, http.StatusUnauthorized, apiResponse{Message: "unauthorized"})
-			return
+			scope, status, message := a.checkAPIToken(r)
+			if status != http.StatusOK {
+				writeJSON(w, status, apiResponse{Message: message})
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), apiTokenRequest{}, scope))
 		}
 		next(w, r)
 	}
@@ -2093,7 +2115,7 @@ func (m *CoreManager) updateSettings(input Settings) error {
 		input.IPInfoToken = m.state.Settings.IPInfoToken
 	}
 	input.IPInfoTokenClear, input.IPInfoTokenSet = false, false
-	input.TwoFactor, input.Telegram = m.state.Settings.TwoFactor, m.state.Settings.Telegram
+	input.TwoFactor, input.Telegram, input.APITokens = m.state.Settings.TwoFactor, m.state.Settings.Telegram, m.state.Settings.APITokens
 	m.state.Settings = input
 	err = m.saveLocked()
 	m.mu.Unlock()
@@ -2547,6 +2569,11 @@ func validateInbound(inbound Inbound) error {
 	}
 	if inbound.Type == "naive" {
 		if err := validateNaive(inbound); err != nil {
+			return err
+		}
+	}
+	if inbound.Type == "tunnel" {
+		if err := validateTunnel(inbound); err != nil {
 			return err
 		}
 	}
@@ -3066,6 +3093,8 @@ func managedInboundConfig(i Inbound) (map[string]any, error) {
 	case "naive":
 		result["users"] = clientUserList(clients, valueOr(i.Username, "m-ui"), i.Password)
 		applyTrustTunnelConfig(result, i.Naive)
+	case "tunnel":
+		result["network"], result["target"] = tunnelNetworks(i.Tunnel), strings.TrimSpace(i.Tunnel.Target)
 	}
 	if inboundLoadsCertificate(i) && i.Certificate != "" && i.PrivateKey != "" {
 		result["certificate"] = i.Certificate

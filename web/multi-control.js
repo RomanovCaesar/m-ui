@@ -34,7 +34,7 @@
   document.body.appendChild(devicesModal);
   let devices=[];
   function nodeName(id){if(state?.self?.id===id)return state.self.name;const peer=state?.peers?.find(item=>item.id===id);return peer?peer.name:id.slice(0,8);}
-  function millis(value){return value?new Date(value).toLocaleString():'—';}
+  function millis(value){return value?muiDateTime(value):'—';}
   function renderDevices(){
     $('#mc-device-list').innerHTML=devices.length?`<div class="mc-table-wrap"><table class="mc-peer-table m-cards"><thead><tr><th>${muiT('mc.colDevice')}</th><th>${muiT('mc.colIssuer')}</th><th>${muiT('mc.colStatus')}</th><th>${muiT('mc.colLastSeen')}</th><th>${muiT('mc.colActions')}</th></tr></thead><tbody>${devices.map(device=>`<tr><td>${esc(device.name)}<small>${esc(device.id)}</small></td><td data-label="${muiT('mc.colIssuer')}">${esc(nodeName(device.issuer))}</td><td data-label="${muiT('mc.colStatus')}"><span class="mc-status ${device.revoked?'':'online'}">${device.revoked?muiT('mc.revoked'):muiT('mc.deviceActive')}</span></td><td data-label="${muiT('mc.colLastSeen')}">${esc(millis(device.lastSeen))}</td><td>${device.revoked?'':`<button type="button" class="danger-btn" data-mc-revoke="${esc(device.id)}">${muiT('mc.revoke')}</button>`}</td></tr>`).join('')}</tbody></table></div>`:`<div class="mc-empty">${muiT('mc.emptyDevices')}</div>`;
     for(const button of $$('[data-mc-revoke]',devicesModal))button.onclick=()=>revokeDevice(button.dataset.mcRevoke);
@@ -48,7 +48,7 @@
   }
   function modalError(modal,message){const box=$('.mc-modal-error',modal);box.textContent=message;box.hidden=!message;}
   function error(message){$('#mc-error').textContent=message;$('#mc-error').hidden=!message;}
-  function date(value){return !value||value.startsWith('0001-')?'—':new Date(value).toLocaleString();}
+  function date(value){return !value||value.startsWith('0001-')?'—':muiDateTime(value);}
   function render(){
     if(!state)return;
     if(!localDirty){$('#mc-name').value=state.self.name;$('#mc-endpoint').value=state.self.endpoint||suggestEndpoint();}

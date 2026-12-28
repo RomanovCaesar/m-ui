@@ -1,0 +1,79 @@
+/* 客户端总览与流量历史。颜色取自三套主题共用的变量；图表两色已用色觉校验脚本验证。 */
+.clients-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 16px 22px 8px; }
+.clients-filterbar .inbounds-search { flex: 1 1 200px; width: auto; max-width: 320px; }
+.clients-filterbar > :is(select, .swift-picker) { flex: 0 1 180px; width: 180px; min-width: 130px; }
+.clients-count { margin-inline-start: auto; color: var(--muted); font-size: 13px; }
+.clients-bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 22px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.clients-bulkbar strong { margin-inline-end: 6px; font-size: 13.5px; }
+.clients-bulkbar .small-btn { display: inline-flex; align-items: center; gap: 5px; }
+.clients-select-all { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; cursor: pointer; }
+.clients-table { width: 100%; }
+.clients-table td { padding: 10px 14px; font-size: 13.5px; }
+.clients-table th { padding: 10px 14px; white-space: nowrap; }
+.clients-table :is(.protocol-pill, .traffic-pill) { margin-inline-end: 0; white-space: nowrap; }
+@media (min-width: 1025px) {
+  .clients-table td:nth-child(n+5) { white-space: nowrap; }
+  .clients-table td:nth-child(-n+2) { padding-inline-end: 4px; }
+}
+.clients-table tr.selected { background: var(--teal-soft); }
+.clients-table tr.selected > td { background: transparent; }
+.clients-table td:first-child { width: 36px; }
+.clients-table input[type="checkbox"]:not(.switch input), .clients-select-all input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); }
+.clients-name { overflow-wrap: anywhere; }
+.clients-name strong { display: block; color: var(--text-strong); font-weight: 600; }
+.clients-name span { color: var(--muted); font-size: 12px; }
+.clients-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.clients-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+
+.th-body { padding: 18px 22px; }
+.th-card { margin-top: 16px; }
+.th-body, .th-tip { --th-down: #257de0; --th-up: #f47230; }
+body.dark :is(.th-body, .th-tip) { --th-down: #338ced; --th-up: #e76624; }
+.th-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.th-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px; }
+.th-legend b { color: var(--text-strong); font-weight: 600; }
+.th-key { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border-radius: 3px; }
+.th-key.down { background: var(--th-down); }
+.th-key.up { background: var(--th-up); }
+.th-chart { position: relative; min-width: 0; }
+.th-chart svg { display: block; max-width: 100%; touch-action: pan-y; }
+.th-chart svg:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 6px; }
+.th-grid { stroke: var(--line); stroke-width: 1; }
+.th-label { fill: var(--muted); font-size: 11px; }
+.th-down { fill: var(--th-down); }
+.th-up { fill: var(--th-up); }
+.th-cursor { fill: var(--text); opacity: .07; pointer-events: none; }
+.th-cursor[hidden] { display: none; }
+.th-tip { position: absolute; top: 0; z-index: 2; display: grid; gap: 3px; min-width: 140px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); background: var(--surface-modal, var(--surface)); box-shadow: var(--shadow); font-size: 12px; pointer-events: none; }
+.th-tip span { display: flex; align-items: center; }
+.th-tip b { margin-inline-start: auto; padding-inline-start: 14px; color: var(--text-strong); }
+.th-note { margin: 0; color: var(--muted); font-size: 13px; }
+.th-body h3 { margin: 18px 0 8px; color: var(--text-strong); font-size: 13.5px; font-weight: 600; }
+.th-top { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.th-top button { position: relative; display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 0 9px; border: 0; color: var(--text); background: none; font-size: 13px; text-align: start; }
+.th-top button > span { min-width: 0; overflow-wrap: anywhere; }
+.th-top b { flex: none; color: var(--text-strong); font-weight: 600; }
+.th-top i { position: absolute; bottom: 2px; inset-inline-start: 0; height: 3px; border-radius: 2px; background: var(--th-down); }
+.th-data { margin-top: 14px; font-size: 13px; }
+.th-data summary { color: var(--muted); cursor: pointer; }
+.th-data > div { max-height: 260px; margin-top: 8px; overflow: auto; }
+.th-data table { width: 100%; }
+.th-data :is(th, td) { height: auto; padding: 6px 10px; text-align: start; white-space: nowrap; }
+
+.token-list { display: grid; gap: 0; }
+.token-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.token-row p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+.token-row strong { overflow-wrap: anywhere; }
+.token-row .expired { color: var(--red); }
+.token-form .field { margin-bottom: 14px; }
+.token-form :is(input, select, .swift-picker) { width: 100%; }
+
+@media (max-width: 768px) {
+  .clients-filterbar { padding: 14px 14px 6px; }
+  .clients-filterbar .inbounds-search { flex-basis: 100%; max-width: none; }
+  .clients-filterbar > :is(select, .swift-picker) { flex: 1 1 130px; width: auto; }
+  .clients-bulkbar { margin-inline: 14px; }
+  .th-body { padding: 16px; }
+  .th-ranges { width: 100%; }
+  .th-ranges button { flex: 1; padding-inline: 6px; }
+}

@@ -34,14 +34,17 @@ Tüm belgeler [m-ui Wiki](https://github.com/RomanovCaesar/m-ui/wiki) sayfasınd
 * Kaydedilen değişiklikler çalışan Mihomo'ya yeniden başlatmadan uygulanır: diğer istemcilerin bağlantıları kopmaz, bir değişiklik bağlantı koparacaksa önce sorulur. Kendiliğinden kapanan çekirdek yeniden başlatılır
 * Doğrulama uygulaması ve kurtarma kodlarıyla iki adımlı giriş
 * İstemciler, girişler, sertifikalar ve çekirdek için Telegram bildirimleri, günlük özet ve isteğe bağlı şifreli yedek
+* Betikler ve botlar için API belirteçleri: salt okunur, istemci yönetimi veya tam erişim
+* Sunucu, her giriş ve her istemci için 24 saatten 90 güne kadar trafik geçmişi
 * İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, Japonca, Rusça, Farsça, Vietnamca, İspanyolca, Türkçe, Ukraynaca ve Brezilya Portekizcesi arayüz
 
 **Girişler ve istemciler**
-* `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive` ve `hysteria2-realm` dinleyicileri
+* `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive`, `tunnel` ve `hysteria2-realm` dinleyicileri
 * TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya ve gizleme ayarları
 * İstemci başına kimlik bilgileri, trafik kotası, son kullanma tarihi, periyodik sıfırlama, otomatik yenileme ve çevrimiçi durum; giriş düzeyinde sınırlar da var
 * İstemci başına aynı anda çevrimiçi IP sınırı
 * Paylaşım bağlantıları, QR kodları, Mihomo dinleyici YAML'ından giriş içe aktarma ve toplu trafik sıfırlama
+* Tüm girişlerin istemcilerini gösteren genel bakış: arama, filtreler ve toplu işlemler (uzatma, trafik ekleme, sıfırlama, etkinleştirme, devre dışı bırakma, kopyalama, silme)
 
 **Abonelikler**
 * Kullanım, kota, son kullanma tarihi ve düğümleri gösteren, Clash Caesar içine tek tıkla aktarma sunan tarayıcı abonelik sayfası
@@ -79,7 +82,7 @@ systemd veya OpenRC kullanan bir Linux sisteminde `root` olarak çalıştırın:
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh)
 ```
 
-Yükleyici boş bir beş haneli panel portu seçer; 16 karakterlik bir panel yolu, 14 karakterlik bir kullanıcı adı ve 16 karakterlik bir parola oluşturur. Erişim adresi ve kimlik bilgileri sonunda yalnızca bir kez gösterilir. Bunları kendiniz de belirleyebilirsiniz:
+Yükleyici panel portunu sorar (Enter rastgele boş bir port seçer); 16 karakterlik bir panel yolu, 14 karakterlik bir kullanıcı adı ve 16 karakterlik bir parola oluşturur. Erişim adresi ve kimlik bilgileri sonunda yalnızca bir kez gösterilir. Bunları kendiniz de belirleyebilirsiniz:
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh) \

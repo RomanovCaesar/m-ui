@@ -34,14 +34,17 @@ For complete documentation, visit the [m-ui Wiki](https://github.com/RomanovCaes
 * Saved changes apply to the running Mihomo without restarting it: connections of other clients stay up, and you are asked first if a change would drop any. A core that exits on its own is started again
 * Two-factor sign-in with an authenticator app and recovery codes
 * Telegram notifications for clients, sign-ins, certificates, and the core, with a daily summary and an optional encrypted backup
+* API tokens for scripts and bots, with read-only, client management, or full scope
+* Traffic history for the server, each inbound, and each client over 24 hours to 90 days
 * Interface in English, Simplified Chinese, Traditional Chinese, Japanese, Russian, Persian, Vietnamese, Spanish, Turkish, Ukrainian, and Brazilian Portuguese
 
 **Inbounds and clients**
-* `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive`, and `hysteria2-realm` listeners
+* `mixed`, `socks`, `http`, `shadowsocks`, `snell`, `vmess`, `vless`, `trojan`, `hysteria2`, `tuic`, `anytls`, `mieru`, `sudoku`, `shadowquic`, `trusttunnel`, `naive`, `tunnel`, and `hysteria2-realm` listeners
 * TLS, Reality, ShadowTLS, RestTLS, TLSMirror, JLS, Trojan SS, XHTTP, mKCP, Mekya, and obfuscation settings
 * Per-client credentials, traffic quotas, expiry, traffic reset schedules, auto-renewal on expiry, and online state; inbound-level limits too
 * Per-client limit on the number of IPs online at the same time
 * Share links, QR codes, inbound import from Mihomo listener YAML, and bulk traffic reset
+* Client overview across all inbounds with search, filters, and bulk actions (extend, add traffic, reset, enable, disable, copy, delete)
 
 **Subscriptions**
 * Browser subscription page with usage, quota, expiry, nodes, and one-click import into Clash Caesar
@@ -79,7 +82,7 @@ Run as `root` on a Linux system using systemd or OpenRC:
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh)
 ```
 
-The installer picks an unused five-digit panel port and generates a 16-character panel path, a 14-character username, and a 16-character password. It prints the access URL and credentials once at the end. You can also set them explicitly:
+The installer asks for the panel port (press Enter for a random unused one) and generates a 16-character panel path, a 14-character username, and a 16-character password. It prints the access URL and credentials once at the end. You can also set them explicitly:
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/RomanovCaesar/m-ui/main/install.sh) \

@@ -72,6 +72,7 @@
 <table>
   <tr><td width="50%"><img src="./media/screenshots/en/dashboard.png" alt="Огляд"><br><sub>Огляд</sub></td><td width="50%"><img src="./media/screenshots/en/client-edit.png" alt="Клієнт: ліміт, термін дії, скидання трафіку й автоподовження"><br><sub>Клієнт: ліміт, термін дії, скидання трафіку й автоподовження</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/outbounds.png" alt="Outbound і групи проксі"><br><sub>Outbound і групи проксі</sub></td><td width="50%"><img src="./media/screenshots/en/routing.png" alt="Правила маршрутизації"><br><sub>Правила маршрутизації</sub></td></tr>
+  <tr><td colspan="2" align="center"><img src="./media/screenshots/en/panel-overview.png" alt="Огляд панелей" width="75%"><br><sub>Огляд панелей</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/xray-import.png" alt="Імпорт з Xray / 3x-ui"><br><sub>Імпорт з Xray / 3x-ui</sub></td><td width="50%"><img src="./media/screenshots/en/theme-shadcn-dark.png" alt="Тема shadcn, темна"><br><sub>Тема shadcn, темна</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/theme-md3.png" alt="Тема Material Design 3"><br><sub>Тема Material Design 3</sub></td><td width="50%"><img src="./media/screenshots/en/theme-liquid.png" alt="Тема Liquid Glass"><br><sub>Тема Liquid Glass</sub></td></tr>
 </table>

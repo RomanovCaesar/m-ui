@@ -72,6 +72,7 @@ La documentación completa está en la [Wiki de m-ui](https://github.com/Romanov
 <table>
   <tr><td width="50%"><img src="./media/screenshots/en/dashboard.png" alt="Resumen"><br><sub>Resumen</sub></td><td width="50%"><img src="./media/screenshots/en/client-edit.png" alt="Cliente: cuota, vencimiento, reinicio de tráfico y renovación automática"><br><sub>Cliente: cuota, vencimiento, reinicio de tráfico y renovación automática</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/outbounds.png" alt="Outbounds y grupos de proxy"><br><sub>Outbounds y grupos de proxy</sub></td><td width="50%"><img src="./media/screenshots/en/routing.png" alt="Reglas de enrutamiento"><br><sub>Reglas de enrutamiento</sub></td></tr>
+  <tr><td colspan="2" align="center"><img src="./media/screenshots/en/panel-overview.png" alt="Resumen de paneles" width="75%"><br><sub>Resumen de paneles</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/xray-import.png" alt="Importar desde Xray / 3x-ui"><br><sub>Importar desde Xray / 3x-ui</sub></td><td width="50%"><img src="./media/screenshots/en/theme-shadcn-dark.png" alt="Tema shadcn, oscuro"><br><sub>Tema shadcn, oscuro</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/theme-md3.png" alt="Tema Material Design 3"><br><sub>Tema Material Design 3</sub></td><td width="50%"><img src="./media/screenshots/en/theme-liquid.png" alt="Tema Liquid Glass"><br><sub>Tema Liquid Glass</sub></td></tr>
 </table>

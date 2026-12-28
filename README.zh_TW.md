@@ -72,6 +72,7 @@
 <table>
   <tr><td width="50%"><img src="./media/screenshots/dashboard.png" alt="儀表板"><br><sub>儀表板</sub></td><td width="50%"><img src="./media/screenshots/client-edit.png" alt="用戶端：配額、到期、流量重置與自動續期"><br><sub>用戶端：配額、到期、流量重置與自動續期</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/outbounds.png" alt="出站與策略組"><br><sub>出站與策略組</sub></td><td width="50%"><img src="./media/screenshots/routing.png" alt="分流規則"><br><sub>分流規則</sub></td></tr>
+  <tr><td colspan="2" align="center"><img src="./media/screenshots/panel-overview.png" alt="面板總覽" width="75%"><br><sub>面板總覽</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/xray-import.png" alt="從 Xray / 3x-ui 匯入"><br><sub>從 Xray / 3x-ui 匯入</sub></td><td width="50%"><img src="./media/screenshots/theme-shadcn-dark.png" alt="shadcn 主題（深色）"><br><sub>shadcn 主題（深色）</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/theme-md3.png" alt="Material Design 3 主題"><br><sub>Material Design 3 主題</sub></td><td width="50%"><img src="./media/screenshots/theme-liquid.png" alt="液態玻璃主題"><br><sub>液態玻璃主題</sub></td></tr>
 </table>

@@ -72,6 +72,7 @@
 <table>
   <tr><td width="50%"><img src="./media/screenshots/en/dashboard.png" alt="ダッシュボード"><br><sub>ダッシュボード</sub></td><td width="50%"><img src="./media/screenshots/en/client-edit.png" alt="クライアント：容量・有効期限・トラフィックリセット・自動更新"><br><sub>クライアント：容量・有効期限・トラフィックリセット・自動更新</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/outbounds.png" alt="アウトバウンドとプロキシグループ"><br><sub>アウトバウンドとプロキシグループ</sub></td><td width="50%"><img src="./media/screenshots/en/routing.png" alt="ルーティングルール"><br><sub>ルーティングルール</sub></td></tr>
+  <tr><td colspan="2" align="center"><img src="./media/screenshots/en/panel-overview.png" alt="パネル一覧" width="75%"><br><sub>パネル一覧</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/xray-import.png" alt="Xray / 3x-ui からのインポート"><br><sub>Xray / 3x-ui からのインポート</sub></td><td width="50%"><img src="./media/screenshots/en/theme-shadcn-dark.png" alt="shadcn テーマ（ダーク）"><br><sub>shadcn テーマ（ダーク）</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/theme-md3.png" alt="Material Design 3 テーマ"><br><sub>Material Design 3 テーマ</sub></td><td width="50%"><img src="./media/screenshots/en/theme-liquid.png" alt="Liquid Glass テーマ"><br><sub>Liquid Glass テーマ</sub></td></tr>
 </table>

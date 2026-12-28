@@ -74,6 +74,7 @@
 <table>
   <tr><td width="50%"><img src="./media/screenshots/en/dashboard.png" alt="نمای کلی"><br><sub>نمای کلی</sub></td><td width="50%"><img src="./media/screenshots/en/client-edit.png" alt="کلاینت: سهمیه، انقضا، بازنشانی ترافیک و تمدید خودکار"><br><sub>کلاینت: سهمیه، انقضا، بازنشانی ترافیک و تمدید خودکار</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/outbounds.png" alt="Outboundها و گروه‌های پراکسی"><br><sub>Outboundها و گروه‌های پراکسی</sub></td><td width="50%"><img src="./media/screenshots/en/routing.png" alt="قوانین مسیریابی"><br><sub>قوانین مسیریابی</sub></td></tr>
+  <tr><td colspan="2" align="center"><img src="./media/screenshots/en/panel-overview.png" alt="نمای کلی پنل‌ها" width="75%"><br><sub>نمای کلی پنل‌ها</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/xray-import.png" alt="درون‌ریزی از Xray / 3x-ui"><br><sub>درون‌ریزی از Xray / 3x-ui</sub></td><td width="50%"><img src="./media/screenshots/en/theme-shadcn-dark.png" alt="پوسته shadcn، تیره"><br><sub>پوسته shadcn، تیره</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/theme-md3.png" alt="پوسته Material Design 3"><br><sub>پوسته Material Design 3</sub></td><td width="50%"><img src="./media/screenshots/en/theme-liquid.png" alt="پوسته Liquid Glass"><br><sub>پوسته Liquid Glass</sub></td></tr>
 </table>

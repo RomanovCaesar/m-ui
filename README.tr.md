@@ -72,6 +72,7 @@ Tüm belgeler [m-ui Wiki](https://github.com/RomanovCaesar/m-ui/wiki) sayfasınd
 <table>
   <tr><td width="50%"><img src="./media/screenshots/en/dashboard.png" alt="Genel bakış"><br><sub>Genel bakış</sub></td><td width="50%"><img src="./media/screenshots/en/client-edit.png" alt="İstemci: kota, bitiş tarihi, trafik sıfırlama ve otomatik yenileme"><br><sub>İstemci: kota, bitiş tarihi, trafik sıfırlama ve otomatik yenileme</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/outbounds.png" alt="Outbound'lar ve proxy grupları"><br><sub>Outbound'lar ve proxy grupları</sub></td><td width="50%"><img src="./media/screenshots/en/routing.png" alt="Yönlendirme kuralları"><br><sub>Yönlendirme kuralları</sub></td></tr>
+  <tr><td colspan="2" align="center"><img src="./media/screenshots/en/panel-overview.png" alt="Panellere Genel Bakış" width="75%"><br><sub>Panellere Genel Bakış</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/xray-import.png" alt="Xray / 3x-ui'den içe aktarma"><br><sub>Xray / 3x-ui'den içe aktarma</sub></td><td width="50%"><img src="./media/screenshots/en/theme-shadcn-dark.png" alt="shadcn teması, koyu"><br><sub>shadcn teması, koyu</sub></td></tr>
   <tr><td width="50%"><img src="./media/screenshots/en/theme-md3.png" alt="Material Design 3 teması"><br><sub>Material Design 3 teması</sub></td><td width="50%"><img src="./media/screenshots/en/theme-liquid.png" alt="Liquid Glass teması"><br><sub>Liquid Glass teması</sub></td></tr>
 </table>

@@ -62,11 +62,8 @@ func singboxNodeOutbounds(snapshot subscriptionSnapshot, server string) ([]any, 
 		if inboundDepleted(item.Inbound, now) || clientDepleted(item.Client, now) {
 			continue
 		}
-		itemServer := server
-		if item.Server != "" {
-			itemServer = item.Server
-		}
-		outbound := singboxOutbound(item.Inbound, item.Client, itemServer)
+		inbound, itemServer := item.target(server)
+		outbound := singboxOutbound(inbound, item.Client, itemServer)
 		if outbound == nil {
 			continue
 		}

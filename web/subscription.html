@@ -526,8 +526,8 @@
       <tr><td data-i18n="uploaded">Uploaded</td><td>{{.Uploaded}}</td></tr>
       <tr><td data-i18n="usage">Usage</td><td>{{.Usage}}</td></tr>
       <tr><td data-i18n="totalQuota">Total quota</td><td>{{.Total}}</td></tr>
-      <tr><td data-i18n="lastOnline">Last Online</td><td id="last-online-value" data-value="{{.LastOnline}}">{{.LastOnline}}</td></tr>
-      <tr><td data-i18n="expiry">Expiry</td><td id="expiry-value" data-value="{{.Expiry}}">{{.Expiry}}</td></tr>
+      <tr><td data-i18n="lastOnline">Last Online</td><td id="last-online-value" data-time="{{.LastOnlineTime}}" data-value="{{.LastOnline}}">{{.LastOnline}}</td></tr>
+      <tr><td data-i18n="expiry">Expiry</td><td id="expiry-value" data-time="{{.ExpiryTime}}" data-value="{{.Expiry}}">{{.Expiry}}</td></tr>
     </table>
     <section class="nodes">{{range .Nodes}}<div class="node" data-copy="{{.URL}}"><div class="node-title">{{.Name}}</div>{{.URL}}</div>{{end}}</section>
   </main>
@@ -784,7 +784,7 @@
     const storage={get(key){try{return localStorage.getItem(key)}catch{return null}},set(key,value){try{localStorage.setItem(key,value)}catch{}}};
     function applyUltraDark(persist=true){root.dataset.ultraDark=darkMode.checked&&ultraDark.checked?'true':'false';if(persist)storage.set('mui-is-ultra-dark',String(ultraDark.checked));}
     function applyTheme(theme,persist=true){const dark=theme!=='light';root.dataset.theme=dark?'dark':'light';darkMode.checked=dark;ultraDarkRow.hidden=!dark;applyUltraDark(false);if(persist)storage.set('mui-theme',dark?'dark':'light');}
-    function applyLanguage(language){const lang=messages[language]?language:'en',text=messages[lang];root.lang=lang;root.dir=lang==='fa'?'rtl':'ltr';languageSelect.value=lang;document.title=text.title;document.querySelectorAll('[data-i18n]').forEach(element=>{element.textContent=text[element.dataset.i18n]||element.textContent});for(const id of ['status-value','last-online-value','expiry-value']){const element=document.getElementById(id),value=element.dataset.value;element.textContent=text[value]||value;}copyToast.innerHTML=CHECK_ICON+'<span>'+text.copied+'</span>';settingsButton.setAttribute('aria-label',text.settings);darkMode.setAttribute('aria-label',text.dark);ultraDark.setAttribute('aria-label',text.ultraDark);languageSelect.setAttribute('aria-label',text.language);storage.set('mui-language',lang);}
+    function applyLanguage(language){const lang=messages[language]?language:'en',text=messages[lang];root.lang=lang;root.dir=lang==='fa'?'rtl':'ltr';languageSelect.value=lang;document.title=text.title;document.querySelectorAll('[data-i18n]').forEach(element=>{element.textContent=text[element.dataset.i18n]||element.textContent});for(const id of ['status-value','last-online-value','expiry-value']){const element=document.getElementById(id),value=element.dataset.value,time=Number(element.dataset.time)||0;element.textContent=time?new Date(time).toLocaleString(lang==='fa'?'fa-u-ca-gregory':lang):text[value]||value;}copyToast.innerHTML=CHECK_ICON+'<span>'+text.copied+'</span>';settingsButton.setAttribute('aria-label',text.settings);darkMode.setAttribute('aria-label',text.dark);ultraDark.setAttribute('aria-label',text.ultraDark);languageSelect.setAttribute('aria-label',text.language);storage.set('mui-language',lang);}
     function closeSettings(focus=false){settingsMenu.classList.remove('open');settingsMenu.setAttribute('aria-hidden','true');settingsButton.setAttribute('aria-expanded','false');if(focus)settingsButton.focus();}
     function toggleSettings(){const open=!settingsMenu.classList.contains('open');settingsMenu.classList.toggle('open',open);settingsMenu.setAttribute('aria-hidden',String(!open));settingsButton.setAttribute('aria-expanded',String(open));}
     let toastTimer;

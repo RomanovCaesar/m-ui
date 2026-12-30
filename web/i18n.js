@@ -14,6 +14,14 @@ m-ui 界面多语言核心（简体中文 / 繁體中文 / English / 日本語 /
 
   var DICT = {
     'zh-CN': {
+      'settings.nodeAddress': '节点地址',
+      'settings.descNodeAddress': '订阅和分享链接里，本机入站使用的 IP 或域名。面板只在 Tailscale 等内网开放、入站走公网时填公网地址。（留空则使用打开订阅的地址）',
+      'drawer.nodeAddress': '节点地址',
+      'drawer.nodeAddressPlaceholder': '留空则使用面板设置',
+      'drawer.nodeAddressHint': '写进订阅和分享链接的 IP 或域名，不影响监听。走中转或另一个 IP 时填写。',
+      'drawer.nodePort': '节点端口',
+      'drawer.nodePortPlaceholder': '留空则使用监听端口',
+      'drawer.nodePortHint': 'NAT 或端口转发的外部端口和监听端口不同时填写。',
       'rs.title': '规则集',
       'rs.add': '添加规则集',
       'rs.edit': '编辑规则集',
@@ -1213,6 +1221,14 @@ m-ui 界面多语言核心（简体中文 / 繁體中文 / English / 日本語 /
       'cs.busyPulling': '当前正在拉取，完成后再清除缓存'
     },
     'en': {
+      'settings.nodeAddress': 'Node Address',
+      'settings.descNodeAddress': 'The IP or domain that subscriptions and share links give for this panel\'s inbounds. Enter the public address when the panel is only open on a private network such as Tailscale. (leave blank to use the address the subscription is opened on)',
+      'drawer.nodeAddress': 'Node Address',
+      'drawer.nodeAddressPlaceholder': 'Blank: use the panel setting',
+      'drawer.nodeAddressHint': 'The IP or domain written to subscriptions and share links; the listener does not change. Fill it in for a relay or another IP.',
+      'drawer.nodePort': 'Node Port',
+      'drawer.nodePortPlaceholder': 'Blank: use the listening port',
+      'drawer.nodePortHint': 'Fill it in when NAT or port forwarding uses another external port.',
       'rs.title': 'Rule Sets',
       'rs.add': 'Add Rule Set',
       'rs.edit': 'Edit Rule Set',

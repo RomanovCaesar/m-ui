@@ -261,7 +261,7 @@ html body .back-top { z-index: 55; }
   html body .has-liquid-tabbar > button { padding-inline: 4px !important; font-size: 12px; letter-spacing: -.01em; }
 }
 @media (max-width: 680px) {
-  html body .drawer .field > .field-actions { grid-column: 1; }
+  html body .drawer .field > :is(.field-actions, .field-hint) { grid-column: 1; }
 }
 @media (max-width: 480px) {
   html body :is(.settings-tabbar, .mihomo-tabs, .inbound-status-tabs).has-liquid-tabbar { width: 100%; }

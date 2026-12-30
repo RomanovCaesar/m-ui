@@ -237,7 +237,12 @@ func TestRealCoreProvidersDoNotStall(t *testing.T) {
 		}
 		return nil
 	}
-	if err := get(); err != nil {
+	// The core answers its API a moment before the inbound listens.
+	err := get()
+	for deadline := time.Now().Add(5 * time.Second); err != nil && time.Now().Before(deadline); err = get() {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	m.mu.Lock()

@@ -78,6 +78,9 @@ type Settings struct {
 	PanelKeyFile               string          `json:"panelKeyFile,omitempty"`
 	APIAddress                 string          `json:"apiAddress"`
 	APISecret                  string          `json:"apiSecret"`
+	// NodeAddress is the address subscriptions and share links give for this
+	// panel's inbounds; empty means the host the subscription is opened on.
+	NodeAddress string `json:"nodeAddress,omitempty"`
 	// MixedPort is no longer used: it was validated and saved but never written to
 	// the Mihomo config, and writing it would open an unauthenticated proxy on every
 	// interface (allow-lan, bind-address "*"). Kept so old state files still load.
@@ -129,6 +132,8 @@ type Inbound struct {
 	Type                 string                 `json:"type"`
 	Listen               string                 `json:"listen"`
 	Port                 int                    `json:"port"`
+	NodeAddress          string                 `json:"nodeAddress,omitempty"` // address clients connect to, empty = Settings.NodeAddress
+	NodePort             int                    `json:"nodePort,omitempty"`    // port clients connect to, 0 = Port
 	Enabled              bool                   `json:"enabled"`
 	UDP                  bool                   `json:"udp"`
 	Username             string                 `json:"username"`
@@ -1994,6 +1999,11 @@ func (m *CoreManager) updateSettings(input Settings) error {
 	if err := validatePanelDomain(input.PanelDomain); err != nil {
 		return err
 	}
+	nodeAddress, err := normalizeNodeAddress(input.NodeAddress)
+	if err != nil {
+		return err
+	}
+	input.NodeAddress = nodeAddress
 	input.SubscriptionPath = normalizeSubscriptionPath(input.SubscriptionPath)
 	if strings.TrimSpace(input.CrossPanelSubscriptionPath) != "" {
 		input.CrossPanelSubscriptionPath = normalizeSubscriptionPath(input.CrossPanelSubscriptionPath)
@@ -2355,6 +2365,9 @@ func (m *CoreManager) saveInbound(input Inbound) error {
 	}
 	if input.Port < 1 || input.Port > 65535 {
 		return fmt.Errorf("端口必须在 1-65535 之间")
+	}
+	if err := normalizeInboundNodeAddress(&input); err != nil {
+		return err
 	}
 	if input.TrafficReset == "" {
 		input.TrafficReset = "never"

@@ -624,6 +624,9 @@ func (a *App) clientSnapshot(username, source string) (subscriptionSnapshot, boo
 			}
 		}
 	}
+	for i := range local {
+		local[i] = withNodeAddress(local[i], settings)
+	}
 	if source == self.ID || source == "merged" {
 		add(local, selfServer)
 	}
@@ -632,9 +635,8 @@ func (a *App) clientSnapshot(username, source string) (subscriptionSnapshot, boo
 			if source != "merged" && cached.Node.ID != source {
 				continue
 			}
-			if server := crossSubscriptionHost(cached.Node.Endpoint); server != "" {
-				add(cached.Inbounds, server)
-			}
+			server := crossSubscriptionHost(cached.Node.Endpoint)
+			add(slices.DeleteFunc(slices.Clone(cached.Inbounds), func(in Inbound) bool { return server == "" && in.NodeAddress == "" }), server)
 		}
 	}
 	return snapshot, len(snapshot.Clients) > 0

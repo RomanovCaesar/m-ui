@@ -369,16 +369,16 @@ func (a *App) crossSubscriptionSnapshot(requestPath string) (subscriptionSnapsho
 	for _, inbound := range local {
 		for _, client := range inbound.Clients {
 			if subscriptionUsername(client) == username {
-				snapshot.Clients = append(snapshot.Clients, subscriptionClient{Inbound: inbound, Client: client})
+				snapshot.Clients = append(snapshot.Clients, subscriptionClient{Inbound: withNodeAddress(inbound, settings), Client: client})
 			}
 		}
 	}
 	for _, source := range orderedCrossSources(sources) {
 		server := crossSubscriptionHost(source.Node.Endpoint)
-		if server == "" {
-			continue
-		}
 		for _, inbound := range source.Inbounds {
+			if server == "" && inbound.NodeAddress == "" {
+				continue
+			}
 			for _, client := range inbound.Clients {
 				if subscriptionUsername(client) == username {
 					snapshot.Clients = append(snapshot.Clients, subscriptionClient{Inbound: inbound, Client: client, Server: server})
@@ -409,7 +409,7 @@ func crossSubscriptionInbound(in Inbound) Inbound {
 	if shadowsocksUsersMode(in) {
 		serverPSK = in.Password
 	}
-	return Inbound{ID: in.ID, Name: in.Name, Type: in.Type, Port: in.Port, Enabled: in.Enabled, UDP: in.UDP, Cipher: in.Cipher, Password: serverPSK, Network: in.Network, WSPath: in.WSPath, Host: in.Host, TLS: in.TLS, Notes: in.Notes, Clients: clients, Traffic: in.Traffic, Total: in.Total, ExpiryTime: in.ExpiryTime, GRPCServiceName: in.GRPCServiceName, Encryption: in.Encryption, TLSServerName: in.TLSServerName, AllowInsecure: in.AllowInsecure,
+	return Inbound{ID: in.ID, Name: in.Name, Type: in.Type, Port: in.Port, NodeAddress: in.NodeAddress, NodePort: in.NodePort, Enabled: in.Enabled, UDP: in.UDP, Cipher: in.Cipher, Password: serverPSK, Network: in.Network, WSPath: in.WSPath, Host: in.Host, TLS: in.TLS, Notes: in.Notes, Clients: clients, Traffic: in.Traffic, Total: in.Total, ExpiryTime: in.ExpiryTime, GRPCServiceName: in.GRPCServiceName, Encryption: in.Encryption, TLSServerName: in.TLSServerName, AllowInsecure: in.AllowInsecure,
 		Reality:   RealitySettings{Enabled: in.Reality.Enabled, PublicKey: in.Reality.PublicKey, ShortIDs: in.Reality.ShortIDs, ServerNames: in.Reality.ServerNames, Fingerprint: in.Reality.Fingerprint},
 		ShadowTLS: ShadowTLSSettings{Enabled: in.ShadowTLS.Enabled}, RestTLS: RestTLSSettings{Enabled: in.RestTLS.Enabled}, JLS: JLSSettings{Enabled: in.JLS.Enabled}, TrojanSS: TrojanSSSettings{Enabled: in.TrojanSS.Enabled}, TLSMirror: TLSMirrorSettings{Enabled: in.TLSMirror.Enabled},
 		XHTTP: XHTTPSettings{Enabled: in.XHTTP.Enabled, Path: in.XHTTP.Path, Host: in.XHTTP.Host, Mode: in.XHTTP.Mode, XPaddingBytes: in.XHTTP.XPaddingBytes}, Hysteria: HysteriaSettings{Obfs: in.Hysteria.Obfs, ObfsPassword: in.Hysteria.ObfsPassword, Up: in.Hysteria.Up, Down: in.Hysteria.Down}, TUIC: TUICSettings{CongestionController: in.TUIC.CongestionController}, Mieru: MieruSettings{Transport: in.Mieru.Transport}, SimpleObfs: in.SimpleObfs, KcpTun: KcpTunSettings{Enabled: in.KcpTun.Enabled}, MKCP: in.MKCP, Mekya: MekyaSettings{Enabled: in.Mekya.Enabled, URL: in.Mekya.URL, H2PoolSize: in.Mekya.H2PoolSize, MaxWriteDelay: in.Mekya.MaxWriteDelay, MaxRequestSize: in.Mekya.MaxRequestSize, PollingIntervalInitial: in.Mekya.PollingIntervalInitial}}
@@ -417,7 +417,7 @@ func crossSubscriptionInbound(in Inbound) Inbound {
 
 func (a *App) crossPanelPullInbounds() ([]Inbound, map[string]string, error) {
 	a.manager.mu.Lock()
-	inbounds := cloneInboundList(a.manager.state.Inbounds)
+	inbounds, settings := cloneInboundList(a.manager.state.Inbounds), a.manager.state.Settings
 	tokens := map[string]string{}
 	for name, token := range a.manager.state.SubscriptionTokens {
 		if validSubscriptionToken(token) {
@@ -429,7 +429,7 @@ func (a *App) crossPanelPullInbounds() ([]Inbound, map[string]string, error) {
 		return nil, nil, fmt.Errorf("本机入站数量超过同步上限")
 	}
 	for i := range inbounds {
-		inbounds[i] = crossSubscriptionInbound(inbounds[i])
+		inbounds[i] = crossSubscriptionInbound(withNodeAddress(inbounds[i], settings))
 	}
 	return inbounds, tokens, nil
 }
@@ -451,11 +451,8 @@ func crossSubscriptionLinks(snapshot subscriptionSnapshot, server string) []subs
 		if inboundDepleted(item.Inbound, now) || clientDepleted(item.Client, now) {
 			continue
 		}
-		itemServer := server
-		if item.Server != "" {
-			itemServer = item.Server
-		}
-		if link := subscriptionShareURL(item.Inbound, item.Client, itemServer); link != "" {
+		inbound, itemServer := item.target(server)
+		if link := subscriptionShareURL(inbound, item.Client, itemServer); link != "" {
 			nodes = append(nodes, subscriptionNode{Name: subscriptionNodeName(item.Inbound, item.Client), URL: link})
 		}
 	}

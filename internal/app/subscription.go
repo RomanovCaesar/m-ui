@@ -48,7 +48,12 @@ type subscriptionPageData struct {
 	Total           string
 	LastOnline      string
 	Expiry          string
-	Nodes           []subscriptionNode
+	// Milliseconds since 1970, 0 when there is none: the page writes the dates
+	// in the reader's language, the strings above are for browsers without
+	// JavaScript.
+	LastOnlineTime int64
+	ExpiryTime     int64
+	Nodes          []subscriptionNode
 }
 
 type subscriptionSnapshot struct {
@@ -455,7 +460,7 @@ func (a *App) subscriptionSnapshot(path string) (subscriptionSnapshot, subscript
 	for _, inbound := range snapshot.Inbounds {
 		for _, client := range inbound.Clients {
 			if subscriptionUsername(client) == username {
-				snapshot.Clients = append(snapshot.Clients, subscriptionClient{Inbound: inbound, Client: client})
+				snapshot.Clients = append(snapshot.Clients, subscriptionClient{Inbound: withNodeAddress(inbound, settings), Client: client})
 			}
 		}
 	}
@@ -657,7 +662,10 @@ func renderSubscriptionPageAt(w http.ResponseWriter, r *http.Request, snapshot s
 		UITheme:         normalizeUITheme(snapshot.Settings.UITheme),
 		DefaultLanguage: settingsLanguage(snapshot.Settings),
 		Status:          status, Downloaded: formatSubscriptionBytes(down), Uploaded: formatSubscriptionBytes(up),
-		Usage: formatSubscriptionBytes(up + down), Total: "∞", LastOnline: lastOnline, Expiry: "No expiry", Nodes: nodes,
+		Usage: formatSubscriptionBytes(up + down), Total: "∞", LastOnline: "Never", Expiry: "No expiry", Nodes: nodes,
+	}
+	if !lastOnline.IsZero() {
+		data.LastOnline, data.LastOnlineTime = lastOnline.Local().Format(time.DateTime), lastOnline.UnixMilli()
 	}
 	if !data.ClashEnabled {
 		data.ClashURL = ""
@@ -666,7 +674,7 @@ func renderSubscriptionPageAt(w http.ResponseWriter, r *http.Request, snapshot s
 		data.Total = formatSubscriptionBytes(total)
 	}
 	if expiry > 0 {
-		data.Expiry = time.UnixMilli(expiry).Format("1/2/2006, 3:04:05 PM")
+		data.Expiry, data.ExpiryTime = time.UnixMilli(expiry).Format(time.DateTime), expiry
 	}
 	page, err := template.ParseFS(webFS, "web/subscription.html")
 	if err != nil {
@@ -676,10 +684,9 @@ func renderSubscriptionPageAt(w http.ResponseWriter, r *http.Request, snapshot s
 	return page.Execute(w, data)
 }
 
-func aggregateSubscriptionStats(clients []subscriptionClient) (up, down, total uint64, expiry int64, lastOnline string) {
+func aggregateSubscriptionStats(clients []subscriptionClient) (up, down, total uint64, expiry int64, lastOnline time.Time) {
 	unlimited := false
 	noExpiry := false
-	var latest time.Time
 	for _, item := range clients {
 		client := item.Client
 		up += client.Traffic.Up
@@ -694,8 +701,8 @@ func aggregateSubscriptionStats(clients []subscriptionClient) (up, down, total u
 		} else if expiry == 0 || client.ExpiryTime < expiry {
 			expiry = client.ExpiryTime
 		}
-		if parsed, err := time.Parse(time.RFC3339, client.LastOnline); err == nil && parsed.After(latest) {
-			latest = parsed
+		if parsed, err := time.Parse(time.RFC3339, client.LastOnline); err == nil && parsed.After(lastOnline) {
+			lastOnline = parsed
 		}
 	}
 	if unlimited {
@@ -703,11 +710,6 @@ func aggregateSubscriptionStats(clients []subscriptionClient) (up, down, total u
 	}
 	if noExpiry {
 		expiry = 0
-	}
-	if latest.IsZero() {
-		lastOnline = "Never"
-	} else {
-		lastOnline = latest.Local().Format("1/2/2006, 3:04:05 PM")
 	}
 	return
 }
@@ -741,11 +743,8 @@ func subscriptionLinks(snapshot subscriptionSnapshot, server string) []subscript
 		if inboundDepleted(item.Inbound, now) || clientDepleted(item.Client, now) {
 			continue
 		}
-		itemServer := server
-		if item.Server != "" {
-			itemServer = item.Server
-		}
-		if link := subscriptionShareURL(item.Inbound, item.Client, itemServer); link != "" {
+		inbound, itemServer := item.target(server)
+		if link := subscriptionShareURL(inbound, item.Client, itemServer); link != "" {
 			nodes = append(nodes, subscriptionNode{Name: subscriptionNodeName(item.Inbound, item.Client), URL: link})
 		}
 	}
@@ -768,6 +767,8 @@ func subscriptionShareURL(inbound Inbound, client Client, server string) string 
 	if subscriptionUnsupported(inbound) {
 		return ""
 	}
+	bareServer := server
+	server = urlHost(server)
 	port, name := inbound.Port, url.QueryEscape(subscriptionNodeName(inbound, client))
 	password, uuid := client.Password, client.UUID
 	switch inbound.Type {
@@ -795,7 +796,7 @@ func subscriptionShareURL(inbound Inbound, client Client, server string) string 
 		if inbound.Mekya.Enabled {
 			return ""
 		}
-		config := map[string]any{"v": "2", "ps": subscriptionNodeName(inbound, client), "add": server, "port": fmt.Sprint(port), "id": uuid, "aid": fmt.Sprint(client.AlterID), "scy": "auto", "net": valueOr(inbound.Network, "tcp"), "type": "none", "host": inbound.Host, "path": inbound.WSPath, "tls": "", "sni": ""}
+		config := map[string]any{"v": "2", "ps": subscriptionNodeName(inbound, client), "add": bareServer, "port": fmt.Sprint(port), "id": uuid, "aid": fmt.Sprint(client.AlterID), "scy": "auto", "net": valueOr(inbound.Network, "tcp"), "type": "none", "host": inbound.Host, "path": inbound.WSPath, "tls": "", "sni": ""}
 		if inbound.GRPCServiceName != "" {
 			config["net"], config["path"], config["type"] = "grpc", inbound.GRPCServiceName, "gun"
 		}
@@ -892,11 +893,8 @@ func subscriptionProxies(snapshot subscriptionSnapshot, server string) []map[str
 		if inboundDepleted(item.Inbound, now) || clientDepleted(item.Client, now) {
 			continue
 		}
-		itemServer := server
-		if item.Server != "" {
-			itemServer = item.Server
-		}
-		proxy := subscriptionProxy(item.Inbound, item.Client, itemServer)
+		inbound, itemServer := item.target(server)
+		proxy := subscriptionProxy(inbound, item.Client, itemServer)
 		if proxy == nil || snapshot.SkipNaive && proxy["type"] == "naive" {
 			continue
 		}

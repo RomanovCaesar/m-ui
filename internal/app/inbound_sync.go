@@ -491,6 +491,8 @@ func mergeSyncedInbound(state *State, sender string, in Inbound) (string, error)
 		}
 	}
 	in.SyncOrigin = &InboundSyncOrigin{NodeID: sender, InboundID: originID}
+	// They point at the sending panel; this panel keeps its own.
+	in.NodeAddress, in.NodePort = "", 0
 	clearSyncCounters(&in)
 	in.CreatedAt = time.Now().Format(time.RFC3339)
 	clientIDs := map[string]bool{}
@@ -509,6 +511,7 @@ func mergeSyncedInbound(state *State, sender string, in Inbound) (string, error)
 			return "", fmt.Errorf("同步来源的协议已变化，请在目标确认后移除旧副本")
 		}
 		status = "updated"
+		in.NodeAddress, in.NodePort = old.NodeAddress, old.NodePort
 		in.Traffic = old.Traffic
 		in.CreatedAt = old.CreatedAt
 		in.LastTrafficReset = old.LastTrafficReset

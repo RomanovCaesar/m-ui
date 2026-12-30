@@ -50,6 +50,7 @@ A documentação completa está na [Wiki do m-ui](https://github.com/RomanovCaes
 * Página de assinatura no navegador com uso, cota, expiração, nós e importação para o Clash Caesar com um clique
 * **Modelos de assinatura:** cada assinatura é um perfil completo de cliente, gerado a partir do modelo embutido (China / Rússia / Irã) ou do seu próprio modelo do Mihomo, com atualização por link de download
 * Perfis completos para Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X e Egern; listas de nós para V2Box, V2RayNG, Shadowrocket e outros clientes de links
+* Endereço e porta dos nós: as assinaturas podem indicar um IP público, um relay ou uma porta NAT enquanto o painel fica em uma rede privada, como o Tailscale
 * Token de assinatura por usuário e porta de assinatura dedicada opcional
 
 **Configurações do Mihomo**

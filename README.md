@@ -50,6 +50,7 @@ For complete documentation, visit the [m-ui Wiki](https://github.com/RomanovCaes
 * Browser subscription page with usage, quota, expiry, nodes, and one-click import into Clash Caesar
 * **Subscription templates:** every subscription is a complete client profile built from the built-in China / Russia / Iran template or your own Mihomo template, with updates from a download link
 * Full profiles for Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X, and Egern; node lists for V2Box, V2RayNG, Shadowrocket, and other share-link clients
+* Node address and port: subscriptions can point to a public IP, relay, or NAT port while the panel stays on a private network such as Tailscale
 * Per-user subscription tokens and an optional dedicated subscription port
 
 **Mihomo Settings**

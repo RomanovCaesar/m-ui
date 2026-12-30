@@ -50,6 +50,7 @@ Tài liệu đầy đủ có tại [m-ui Wiki](https://github.com/RomanovCaesar/
 * Trang đăng ký trên trình duyệt hiển thị mức dùng, hạn mức, thời hạn và các nút, kèm nút nhập vào Clash Caesar bằng một cú nhấp
 * **Mẫu đăng ký:** mỗi đăng ký là một cấu hình client hoàn chỉnh, tạo từ mẫu tích hợp (Trung Quốc / Nga / Iran) hoặc mẫu Mihomo của riêng bạn, có thể cập nhật từ liên kết tải xuống
 * Cấu hình đầy đủ cho Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X và Egern; danh sách nút cho V2Box, V2RayNG, Shadowrocket và các client dùng liên kết khác
+* Địa chỉ và cổng nút: gói đăng ký có thể dùng IP công khai, máy chuyển tiếp hoặc cổng NAT, còn bảng chỉ mở trong mạng riêng như Tailscale
 * Token đăng ký riêng cho từng người dùng và cổng đăng ký riêng (tùy chọn)
 
 **Cài đặt Mihomo**

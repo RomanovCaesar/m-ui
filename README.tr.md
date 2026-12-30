@@ -50,6 +50,7 @@ Tüm belgeler [m-ui Wiki](https://github.com/RomanovCaesar/m-ui/wiki) sayfasınd
 * Kullanım, kota, son kullanma tarihi ve düğümleri gösteren, Clash Caesar içine tek tıkla aktarma sunan tarayıcı abonelik sayfası
 * **Abonelik şablonları:** her abonelik, yerleşik şablondan (Çin / Rusya / İran) veya kendi Mihomo şablonunuzdan oluşturulan eksiksiz bir istemci profilidir; indirme bağlantısından güncellenebilir
 * Mihomo/Clash, Stash, sing-box, Surge, Surfboard, Loon, Quantumult X ve Egern için tam profiller; V2Box, V2RayNG, Shadowrocket ve diğer bağlantı tabanlı istemciler için düğüm listeleri
+* Düğüm adresi ve portu: panel Tailscale gibi özel bir ağda kalırken abonelikler genel IP, aktarma sunucusu veya NAT portu gösterebilir
 * Kullanıcı başına abonelik belirteci ve isteğe bağlı ayrı abonelik portu
 
 **Mihomo Ayarları**

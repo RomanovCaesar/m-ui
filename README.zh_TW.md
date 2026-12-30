@@ -50,6 +50,7 @@
 * 瀏覽器訂閱頁，顯示用量、配額、到期時間和節點，可一鍵匯入 Clash Caesar
 * **訂閱範本**：每個訂閱都是完整的用戶端設定，可使用內建的中國 / 俄羅斯 / 伊朗範本，也可匯入自己的 Mihomo 範本，並可從下載連結更新
 * 為 Mihomo/Clash、Stash、sing-box、Surge、Surfboard、Loon、Quantumult X、Egern 產生完整設定；為 V2Box、V2RayNG、Shadowrocket 等分享連結類用戶端提供節點清單
+* 節點位址和連接埠：訂閱裡的節點可以使用公網 IP、中轉或 NAT 連接埠，面板則只在 Tailscale 等內網開放
 * 每個使用者獨立的訂閱 token，可選獨立訂閱連接埠
 
 **Mihomo 設定**
